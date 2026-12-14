@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-  <meta name="apple-mobile-web-app-title" content="카이스트학원" />
-  <meta name="theme-color" content="#0F2557" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="KAIST학원" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
   <link id="apple-touch-icon-167" rel="apple-touch-icon" sizes="167x167" href="" />
   <link id="apple-touch-icon-152" rel="apple-touch-icon" sizes="152x152" href="" />
   <link id="favicon-link" rel="icon" type="image/png" href="" />
-  <link id="manifest-link" rel="manifest" href="" />
   <title>카이스트 수학과학 전문학원 종합 관리 앱 (PWA)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <style>
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #FFFFFF; color: #1E293B; -webkit-tap-highlight-color: transparent; }
     * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #0F2557; color: #1E293B; -webkit-tap-highlight-color: transparent; }
     .safe-top-header { background-color: #0F2557; opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -3537,20 +3537,6 @@
           const el = document.getElementById(id);
           if (el) el.setAttribute('href', dataUrl);
         });
-
-        const manifest = {
-          name: 'KAIST 수학과학 전문학원',
-          short_name: 'KAIST학원',
-          start_url: './',
-          display: 'standalone',
-          background_color: '#0F2557',
-          theme_color: '#0F2557',
-          icons: [{ src: dataUrl, sizes: '512x512', type: 'image/png' }]
-        };
-        const mEl = document.getElementById('manifest-link');
-        if (mEl) {
-          mEl.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest)));
-        }
       } catch (e) {}
     }
 
