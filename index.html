@@ -1,0 +1,2700 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="카이스트학원" />
+  <meta name="theme-color" content="#0F2557" />
+  <title>카이스트 수학과학 전문학원 종합 관리 앱 (PWA)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <style>
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    html, body { margin: 0; padding: 0; background-color: #F4F6FA; color: #1E293B; -webkit-tap-highlight-color: transparent; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 1rem; box-shadow: 0 1px 3px rgba(15, 37, 87, 0.04); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 영수증 가로 2열 배치 (화면 & 인쇄 공통) */
+    .receipt-pair-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      position: relative;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .receipt-pair-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      border-left: 1.5px dashed #94A3B8;
+      pointer-events: none;
+    }
+
+    /* 인쇄 전용 영역 */
+    #print-area { display: none; }
+    @media print {
+      body { background: #FFFFFF !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      #app-shell, #modal-container, #toast-box, #mobile-overlay { display: none !important; }
+      #print-area { display: block !important; width: 100%; padding: 0; margin: 0; color: #000; }
+      .receipt-pair-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 14px !important; break-inside: avoid !important; page-break-inside: avoid !important; }
+      @page { size: A4; margin: 10mm; }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed top-4 right-4 z-[90] hidden"></div>
+
+  <!-- 모바일 사이드바 배경 오버레이 -->
+  <div id="mobile-overlay" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden"></div>
+
+  <!-- 메인 앱 셸 -->
+  <div id="app-shell" class="flex min-h-screen">
+    <!-- 좌측 고정 사이드바 (260px) -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[260px] bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+      <div class="flex flex-col flex-1 overflow-y-auto no-scrollbar">
+        <!-- 사이드바 상단 모바일 닫기 & 대표 계좌 카드 -->
+        <div class="p-3.5 border-b border-slate-100 bg-slate-50/70">
+          <div class="flex items-center justify-between lg:hidden mb-2">
+            <span class="text-xs font-black text-[#0F2557]">카이스트학원 메뉴</span>
+            <button onclick="toggleMobileSidebar(false)" class="p-1 text-slate-500 hover:text-slate-800 cursor-pointer">✕</button>
+          </div>
+          <div id="sidebar-account-box" class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs"></div>
+        </div>
+
+        <!-- 8개 메인 메뉴 -->
+        <nav id="sidebar-nav" class="p-3 space-y-1 flex-1"></nav>
+      </div>
+
+      <!-- 사이드바 하단 설정 & 백업 버튼 -->
+      <div class="p-3 border-t border-slate-200 bg-white space-y-2">
+        <button onclick="openAcademySettingModal()" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 hover:border-[#0F2557] hover:bg-slate-50 text-xs font-black text-[#0F2557] flex items-center justify-center gap-2 transition cursor-pointer">
+          <span id="setting-btn-icon"></span>
+          <span>학원 · 계좌 설정</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportBackup()" class="py-2 rounded-xl bg-[#0F2557] hover:bg-[#19387d] text-white text-xs font-black transition cursor-pointer">JSON 백업</button>
+          <label class="py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-black text-center cursor-pointer">
+            백업 복원
+            <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 우측 메인 워크스페이스 -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- 딥 네이비 그라데이션 브랜드 로고 헤더 -->
+      <header class="sticky top-0 z-30 bg-gradient-to-r from-[#0F2557] via-[#132E6B] to-[#1A3A7A] text-white shadow-md relative overflow-hidden">
+        <!-- 좌측 하단 동심원 워터마크 배경 -->
+        <svg class="absolute -left-8 -bottom-10 w-44 h-44 opacity-10 pointer-events-none" viewBox="0 0 120 120" fill="none">
+          <circle cx="60" cy="60" r="18" stroke="#FFFFFF" stroke-width="4" />
+          <circle cx="60" cy="60" r="32" stroke="#FFFFFF" stroke-width="4" />
+          <circle cx="60" cy="60" r="46" stroke="#FFFFFF" stroke-width="4" />
+          <circle cx="60" cy="60" r="58" stroke="#FFFFFF" stroke-width="3" />
+        </svg>
+
+        <div class="relative z-10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <!-- 모바일 햄버거 버튼 -->
+            <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer" aria-label="메뉴 열기">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+
+            <!-- 카이스트 수학과학 전문학원 기하학 심볼 & 워드마크 -->
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-white/95 p-1.5 shadow-sm flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 60 60" class="w-full h-full">
+                  <rect x="4" y="10" width="13" height="36" rx="2.5" fill="#B17ACC" transform="rotate(10 10 28)" />
+                  <polygon points="36,4 22,17 50,17" fill="#8CC63F" />
+                  <circle cx="36" cy="36" r="14" fill="#95D074" />
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-lg sm:text-xl font-black tracking-tight text-white">카이스트</span>
+                  <div class="flex flex-col gap-0.5">
+                    <span class="px-2 py-[1px] text-[9px] font-black text-white bg-[#0A193D] border border-white/20 rounded-full leading-tight text-center">수학</span>
+                    <span class="px-2 py-[1px] text-[9px] font-black text-white bg-[#29ABE2] rounded-full leading-tight text-center">과학</span>
+                  </div>
+                  <span class="text-lg sm:text-xl font-black tracking-tight text-white">전문학원</span>
+                  <span class="hidden xl:inline-block text-[10px] font-medium text-sky-200/80 ml-1">KAIST Mathematics &amp; Science Education Center</span>
+                </div>
+                <div class="mt-1 inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-[#C1272D] text-white text-[11px] font-bold shadow-xs">
+                  <span>☎ <span id="hdr-phone">055-852-5338</span></span>
+                  <span class="opacity-60">|</span>
+                  <span id="hdr-web">gachisolution.kr</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 우측 학기중 / 방학중 모드 전환 & 원장 직통 -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center bg-white/10 p-1 rounded-xl border border-white/15">
+              <button id="btn-term-semester" onclick="setTermMode('semester')" class="px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer">학기중 정규</button>
+              <button id="btn-term-vacation" onclick="setTermMode('vacation')" class="px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer">방학중 특강</button>
+            </div>
+            <button onclick="openStudentFormModal()" class="px-3.5 py-2 rounded-xl bg-[#29ABE2] hover:bg-[#1f96c9] text-white text-xs font-black shadow-xs transition cursor-pointer">+ 신규 등록</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 메인 콘텐츠 영역 -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto"></main>
+    </div>
+  </div>
+
+  <!-- 모달 컨테이너 -->
+  <div id="modal-container" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/50 p-3 sm:p-6 overflow-y-auto"></div>
+
+  <!-- A4 인쇄 전용 영역 -->
+  <div id="print-area"></div>
+
+  <script>
+    // =========================================================================
+    // 0. 유틸리티 & 안전한 HTML 이스케이프
+    // =========================================================================
+    const STORAGE_KEY = 'kaist_academy_pwa_v5';
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getMonthStr(dateStr) {
+      return (dateStr || getTodayStr()).slice(0, 7);
+    }
+
+    function getDowKo(dateStr) {
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      const d = new Date(dateStr + 'T00:00:00');
+      return days[d.getDay()];
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      box.innerHTML = `<div class="bg-[#0F2557] text-white px-4 py-3 rounded-xl shadow-xl border border-sky-400/40 text-xs font-bold flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#29ABE2]"></span><span>${esc(msg)}</span></div>`;
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
+    }
+
+    function copyText(text, toastMsg) {
+      const done = () => showToast(toastMsg || '클립보드에 복사되었습니다.');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('mobile-overlay');
+      if (!sb || !ov) return;
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        ov.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        ov.classList.add('hidden');
+      }
+    }
+
+    function closeModal() {
+      const mc = document.getElementById('modal-container');
+      mc.classList.add('hidden');
+      mc.classList.remove('flex');
+      mc.innerHTML = '';
+    }
+
+    function openModalHtml(html) {
+      const mc = document.getElementById('modal-container');
+      mc.innerHTML = html;
+      mc.classList.remove('hidden');
+      mc.classList.add('flex');
+    }
+
+    function runPrint(html) {
+      const area = document.getElementById('print-area');
+      area.innerHTML = html;
+      setTimeout(() => window.print(), 120);
+    }
+
+    // =========================================================================
+    // 1. 고대비 다색 그림형 SVG 아이콘 시스템
+    // =========================================================================
+    function pictorialIcon(name, sizeClass = 'w-5 h-5') {
+      const icons = {
+        desk: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="8" height="8" rx="2" fill="#29ABE2"/><rect x="13" y="3" width="8" height="5" rx="2" fill="#8CC63F"/><rect x="13" y="10" width="8" height="11" rx="2" fill="#F59E0B"/><rect x="3" y="13" width="8" height="8" rx="2" fill="#B17ACC"/></svg>`,
+        students: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="4" fill="#29ABE2"/><path d="M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6" fill="#0F2557"/><circle cx="17.5" cy="9.5" r="3" fill="#95D074"/><path d="M15.5 19.5c.6-2.2 2.4-3.8 4.8-4 1 .1 1.7.9 1.7 2v2" fill="#8CC63F"/></svg>`,
+        timetable: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="3" fill="#E0F2FE" stroke="#0F2557" stroke-width="1.8"/><path d="M3 9h18" stroke="#0F2557" stroke-width="1.8"/><rect x="3" y="4" width="18" height="5" rx="2" fill="#29ABE2"/><rect x="6" y="12" width="4" height="3" rx="1" fill="#0F2557"/><rect x="12" y="12" width="6" height="3" rx="1" fill="#C1272D"/><rect x="6" y="16.5" width="7" height="2.5" rx="1" fill="#8CC63F"/></svg>`,
+        tuition: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8"/><rect x="2.5" y="8.5" width="19" height="3" fill="#0F2557"/><rect x="5.5" y="14" width="5" height="2.2" rx="1" fill="#D97706"/><circle cx="17.5" cy="15" r="1.8" fill="#C1272D"/></svg>`,
+        audit: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><path d="M6 3h9l4 4v14H6a2 2 0 01-2-2V5a2 2 0 012-2z" fill="#F1F5F9" stroke="#0F2557" stroke-width="1.8"/><path d="M15 3v4h4" fill="#29ABE2"/><line x1="8" y1="11" x2="15" y2="11" stroke="#0F2557" stroke-width="1.8" stroke-linecap="round"/><line x1="8" y1="15" x2="13" y2="15" stroke="#29ABE2" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="2.5" fill="#C1272D"/></svg>`,
+        calendar: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="3" fill="#FFFFFF" stroke="#0F2557" stroke-width="1.8"/><path d="M3 9.5h18" stroke="#0F2557" stroke-width="1.5"/><rect x="3" y="5" width="18" height="4.5" rx="2" fill="#C1272D"/><circle cx="8" cy="14" r="1.6" fill="#DC2626"/><circle cx="12" cy="14" r="1.6" fill="#0F2557"/><circle cx="16" cy="14" r="1.6" fill="#2563EB"/><circle cx="12" cy="18" r="1.6" fill="#10B981"/></svg>`,
+        notify: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><path d="M21 4L3 11.2l6.2 2.4L18.5 7l-6.8 8.3L16 20l5-16z" fill="#FEE500" stroke="#0F2557" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
+        alumni: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><path d="M12 20.5s-7.5-4.7-9.2-9.2C1.7 8.4 3.8 5 7.2 5c2 0 3.6 1 4.8 2.6C13.2 6 14.8 5 16.8 5c3.4 0 5.5 3.4 4.4 6.3-1.7 4.5-9.2 9.2-9.2 9.2z" fill="#FB7185" stroke="#BE123C" stroke-width="1.6"/></svg>`,
+        setting: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.8" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="4" fill="#0F2557"/><circle cx="12" cy="12" r="1.8" fill="#29ABE2"/></svg>`
+      };
+      return icons[name] || icons.desk;
+    }
+
+    // =========================================================================
+    // 2. 초기 데이터 & 상태 관리
+    // =========================================================================
+    const CAL_CATEGORIES = [
+      { id: 'holiday', label: '휴원·공휴일', color: '#DC2626', bg: '#FEE2E2' },
+      { id: 'exam', label: '내신·모의고사', color: '#7C3AED', bg: '#EDE9FE' },
+      { id: 'special', label: '방학·주말특강', color: '#0284C7', bg: '#E0F2FE' },
+      { id: 'report', label: '성장보고서', color: '#0F2557', bg: '#DBEAFE' },
+      { id: 'consult', label: '학부모 상담', color: '#059669', bg: '#D1FAE5' },
+      { id: 'etc', label: '기타 일정', color: '#D97706', bg: '#FEF3C7' }
+    ];
+
+    function createInitialState() {
+      const today = getTodayStr();
+      const ym = getMonthStr(today);
+      return {
+        termMode: 'semester',
+        vacationPeriod: '2027-01-04 ~ 2027-02-26',
+        academy: {
+          name: '카이스트 수학과학 전문학원',
+          regNo: '경남사천 제2024-001호',
+          director: '원장',
+          phone: '055-852-5338',
+          directorPhone: '010-7374-5738',
+          website: 'gachisolution.kr',
+          address: '경상남도 사천시 사천읍'
+        },
+        accounts: [
+          { id: 'ACC-1', bank: '농협은행', number: '301-0123-4567-81', holder: '카이스트수학과학전문학원', memo: '교습비 대표 수납계좌', primary: true },
+          { id: 'ACC-2', bank: '카카오뱅크', number: '3333-01-9876543', holder: '카이스트수학과학전문학원', memo: '교재비·특강비 별도계좌', primary: false }
+        ],
+        officialFees: [
+          { id: 'FEE-1', course: '고등수학', target: '중 2 ~ 고 3', capacity: 5, time: '주당 5회 (월 20회)', fee: 530000, note: '' },
+          { id: 'FEE-2', course: '고등수학', target: '중 2 ~ 고 3', capacity: 5, time: '주당 4회 (월 16회)', fee: 425000, note: '' },
+          { id: 'FEE-3', course: '고등수학', target: '중 2 ~ 고 3', capacity: 5, time: '주당 3회 (월 12회)', fee: 320000, note: '' },
+          { id: 'FEE-4', course: '고등과학', target: '중 2 ~ 고 3', capacity: 5, time: '주당 3회 (월 12회)', fee: 320000, note: '' },
+          { id: 'FEE-5', course: '고등과학', target: '중 2 ~ 고 3', capacity: 5, time: '주당 2회 (월 8회)', fee: 210000, note: '' },
+          { id: 'FEE-6', course: '중등수학', target: '초 5 ~ 중 3', capacity: 5, time: '주당 5회 (월 20회)', fee: 450000, note: '' },
+          { id: 'FEE-7', course: '중등수학', target: '초 5 ~ 중 3', capacity: 5, time: '주당 4회 (월 16회)', fee: 360000, note: '' },
+          { id: 'FEE-8', course: '중등수학', target: '초 5 ~ 중 3', capacity: 5, time: '주당 3회 (월 12회)', fee: 270000, note: '' },
+          { id: 'FEE-9', course: '중등과학', target: '초 5 ~ 중 3', capacity: 5, time: '주당 3회 (월 12회)', fee: 270000, note: '' },
+          { id: 'FEE-10', course: '중등과학', target: '초 5 ~ 중 3', capacity: 5, time: '주당 2회 (월 8회)', fee: 180000, note: '' },
+          { id: 'FEE-11', course: '초등수학', target: '초 1 ~ 초 6', capacity: 5, time: '주당 5회 (월 20회)', fee: 390000, note: '' },
+          { id: 'FEE-12', course: '초등수학', target: '초 1 ~ 초 6', capacity: 5, time: '주당 4회 (월 16회)', fee: 320000, note: '' },
+          { id: 'FEE-13', course: '초등수학', target: '초 1 ~ 초 6', capacity: 5, time: '주당 3회 (월 12회)', fee: 235000, note: '' },
+          { id: 'FEE-14', course: '초등과학', target: '초 1 ~ 초 6', capacity: 5, time: '주당 3회 (월 12회)', fee: 235000, note: '' },
+          { id: 'FEE-15', course: '초등과학', target: '초 1 ~ 초 6', capacity: 5, time: '주당 2회 (월 8회)', fee: 155000, note: '' }
+        ],
+        students: [
+          {
+            id: 'STU-101', clientNo: '2026-001', consultDate: '2026-02-20', startDate: '2026-03-02', billingDay: 14,
+            name: '김도윤', school: '사천중', schoolLevel: '중', grade: '3학년', track: '이과계열',
+            phone: '010-2341-8812', parentName: '김정훈', parentRel: '부', parentPhone: '010-5412-8812',
+            parent2Name: '이수진', parent2Rel: '모', parent2Phone: '010-5412-8813', address: '사천시 사천읍 수석리',
+            status: '재원', courseLabel: '중등수학 주3회 + 중등과학 주2회', tuition: 450000,
+            paidMonths: {},
+            classIds: ['CLS-M1', 'CLS-S1'], vacClassIds: ['VCLS-1'],
+            wishMath: ['중등수학', '공통수학(I/II)'], wishScience: ['중등과학', '통합과학(I/II)'],
+            purposes: ['내신(지필+수행) 완벽 대비', '선행 학습 위주'],
+            prevMethods: ['소수 정예 보습 학원'], prevAcademy: '기존 보습학원 1년',
+            mathProgress: '중3-1 완료, 공통수학1 선행', sciProgress: '중3 과학 전범위',
+            recentMathScore: '92점', recentMathMock: '-', recentSciScore: '94점', recentSciMock: '-',
+            weaknesses: ['응용/심화문제 포기'], weaknessDetail: '서술형 풀이 과정 정리 보완 필요',
+            levelTestStatus: '완료', levelTestMath: '88', levelTestSci: '91',
+            directorDiag: '개념 이해도가 빠르고 질문이 적극적임. 4인 심화반 적합.',
+            recClass: '중등 심화 수학 A반', recDays: '월·수·금 17:00', regConclusion: '당일 등록 (결제 완료)',
+            parentReq: '과학고/자사고 진학 로드맵 지도 요청', extraNote: '주간 과제 성실', agreedGuide: '매월 성장보고서 발송',
+            care: { adapt: '우수', hw: 'A(90%↑)', att: '매우 성실', comp: '매우 우수', goalSchool: '창원과학고', goalMajor: '수리물리', weakPoint: '서술형 논리 전개' },
+            scores: [
+              { label: '1학기 중간', math: 88, science: 90 },
+              { label: '2학기 중간', math: 94, science: 95 }
+            ],
+            consultations: [{ date: '2026-12-05', target: '학부모', summary: '겨울방학 공통수학1 선행 특강 연계 논의 완료.' }],
+            history: [{ date: today, className: '중등 심화 수학 A반', attendance: '출석', homework: '상', progress: '이차함수 심화 응용', memo: '풀이 속도 향상됨' }]
+          },
+          {
+            id: 'STU-102', clientNo: '2026-002', consultDate: '2026-08-10', startDate: '2026-08-17', billingDay: 5,
+            name: '최지우', school: '사천고', schoolLevel: '고', grade: '2학년', track: '이과계열',
+            phone: '010-6543-7789', parentName: '최은영', parentRel: '모', parentPhone: '010-8843-7789',
+            parent2Name: '', parent2Rel: '', parent2Phone: '', address: '사천시 정동면',
+            status: '재원', courseLabel: '고등수학 주5회 + 고등과학 주2회', tuition: 740000,
+            paidMonths: { [ym]: true },
+            classIds: ['CLS-M3', 'CLS-S2', 'CLS-W1'], vacClassIds: ['VCLS-2'],
+            wishMath: ['미적분', '기하'], wishScience: ['물리학', '화학'],
+            purposes: ['내신(지필+수행) 완벽 대비', '수능 모의고사 등급 향상'],
+            prevMethods: ['개인 과외'], prevAcademy: '개인 과외 6개월',
+            mathProgress: '수1·수2 완료, 미적분 진행', sciProgress: '물리학1·화학1 심화',
+            recentMathScore: '96점', recentMathMock: '1등급', recentSciScore: '95점', recentSciMock: '1등급',
+            weaknesses: ['시간 부족'], weaknessDetail: '킬러 문항 시간 배분 연습 필요',
+            levelTestStatus: '완료', levelTestMath: '95', levelTestSci: '93',
+            directorDiag: '최상위권. 주말 3시간 연강 킬러문항 집중반 추천.',
+            recClass: '고등 최상위 수리심화반', recDays: '월·수·금 20:30 / 주말', regConclusion: '당일 등록 (결제 완료)',
+            parentReq: '수시 세특 탐구 방향 조언 희망', extraNote: '', agreedGuide: '주말 실전 모의고사 훈련',
+            care: { adapt: '우수', hw: 'A(90%↑)', att: '매우 성실', comp: '매우 우수', goalSchool: 'KAIST/서울대', goalMajor: '전자공학', weakPoint: '초고난도 시간 단축' },
+            scores: [
+              { label: '9월 모의', math: 96, science: 95 },
+              { label: '11월 모의', math: 98, science: 97 }
+            ],
+            consultations: [{ date: '2026-12-01', target: '학부모', summary: '12월 교습비 납부 확인 및 수리논술 기초 병행 협의.' }],
+            history: []
+          },
+          {
+            id: 'STU-103', clientNo: '2026-003', consultDate: '2026-01-05', startDate: '2026-01-12', billingDay: 15,
+            name: '박준서', school: '용남중', schoolLevel: '중', grade: '2학년', track: '미정',
+            phone: '010-4421-1092', parentName: '박상민', parentRel: '부', parentPhone: '010-3321-1092',
+            parent2Name: '', parent2Rel: '', parent2Phone: '', address: '사천시 용현면',
+            status: '재원', courseLabel: '중등수학 주3회', tuition: 270000,
+            paidMonths: {},
+            classIds: ['CLS-M2'], vacClassIds: [],
+            wishMath: ['중등수학'], wishScience: [],
+            purposes: ['기초 개념 후행·보완'],
+            prevMethods: ['대형 단과 학원'], prevAcademy: '대형 학원 6개월',
+            mathProgress: '중2-1 도형 파트', sciProgress: '-',
+            recentMathScore: '78점', recentMathMock: '-', recentSciScore: '-', recentSciMock: '-',
+            weaknesses: ['연산 실수', '학습 습관 부재'], weaknessDetail: '오답노트 작성 습관화 필요',
+            levelTestStatus: '완료', levelTestMath: '74', levelTestSci: '-',
+            directorDiag: '기초 개념은 있으나 실수가 잦음. 1:1 밀착 클리닉 필요.',
+            recClass: '중등 개별 클리닉 수학반', recDays: '월·수·금 17:30', regConclusion: '당일 등록 (결제 완료)',
+            parentReq: '과제 여부 문자 안내 요청', extraNote: '', agreedGuide: '매 수업 종료 후 과제 체크',
+            care: { adapt: '보통', hw: 'B(70%↑)', att: '보통', comp: '보통', goalSchool: '사천고', goalMajor: '미정', weakPoint: '연산 실수 줄이기' },
+            scores: [{ label: '2학기 중간', math: 84, science: 0 }],
+            consultations: [],
+            history: []
+          },
+          {
+            id: 'STU-104', clientNo: '2026-004', consultDate: '2026-05-01', startDate: '2026-05-04', billingDay: 10,
+            name: '이서연', school: '사천여고', schoolLevel: '고', grade: '1학년', track: '이과계열',
+            phone: '010-9811-3421', parentName: '박미경', parentRel: '모', parentPhone: '010-7712-3421',
+            parent2Name: '', parent2Rel: '', parent2Phone: '', address: '사천시 사천읍',
+            status: '재원', courseLabel: '고등수학 주3회 + 주말특강', tuition: 425000,
+            paidMonths: {},
+            classIds: ['CLS-M3', 'CLS-W1'], vacClassIds: ['VCLS-2'],
+            wishMath: ['공통수학(I/II)', '대수'], wishScience: ['통합과학(I/II)'],
+            purposes: ['내신(지필+수행) 완벽 대비'],
+            prevMethods: ['인강'], prevAcademy: '인강 독학',
+            mathProgress: '공통수학2 진행', sciProgress: '통합과학',
+            recentMathScore: '86점', recentMathMock: '2등급', recentSciScore: '88점', recentSciMock: '2등급',
+            weaknesses: ['개념 이해 부족'], weaknessDetail: '심화 변형 문항 접근법 훈련',
+            levelTestStatus: '완료', levelTestMath: '84', levelTestSci: '85',
+            directorDiag: '성실하고 질문량이 많아 성장 폭이 큼.',
+            recClass: '고등 최상위 수리심화반', recDays: '월·수·금 20:30 / 주말', regConclusion: '당일 등록 (결제 완료)',
+            parentReq: '1등급 목표 집중 관리', extraNote: '', agreedGuide: '주말 3시간 연강 병행',
+            care: { adapt: '우수', hw: 'A(90%↑)', att: '매우 성실', comp: '우수', goalSchool: '부산대/경북대', goalMajor: '의생명', weakPoint: '고난도 추론' },
+            scores: [{ label: '2학기 중간', math: 91, science: 89 }],
+            consultations: [],
+            history: []
+          },
+          {
+            id: 'STU-105', clientNo: '2025-019', consultDate: '2025-09-01', startDate: '2025-09-05', billingDay: 5,
+            name: '강민재', school: '삼천포고', schoolLevel: '고', grade: '1학년', track: '이과계열',
+            phone: '010-7822-1144', parentName: '강태우', parentRel: '부', parentPhone: '010-4822-1144',
+            parent2Name: '', parent2Rel: '', parent2Phone: '', address: '사천시 벌리동',
+            status: '퇴원', courseLabel: '고등수학 주3회', tuition: 320000,
+            paidMonths: {},
+            classIds: [], vacClassIds: [],
+            wishMath: ['공통수학(I/II)'], wishScience: [], purposes: ['내신(지필+수행) 완벽 대비'],
+            prevMethods: [], prevAcademy: '', mathProgress: '', sciProgress: '',
+            recentMathScore: '82점', recentMathMock: '3등급', recentSciScore: '-', recentSciMock: '-',
+            weaknesses: [], weaknessDetail: '', levelTestStatus: '완료', levelTestMath: '80', levelTestSci: '-',
+            directorDiag: '', recClass: '', recDays: '', regConclusion: '당일 등록 (결제 완료)',
+            parentReq: '', extraNote: '', agreedGuide: '',
+            care: { adapt: '우수', hw: 'B(70%↑)', att: '성실', comp: '우수', goalSchool: '', goalMajor: '', weakPoint: '' },
+            scores: [], consultations: [], history: [],
+            alumni: {
+              leaveDate: '2026-11-25',
+              reason: '기숙사 입소로 인한 통학 거리 문제 (방학 중 특강 재수강 희망)',
+              potential: '상',
+              nextContactDate: today,
+              logs: [{ date: '2026-12-01', note: '기말고사 응원 문자 발송 → 겨울방학 특강 시간표 나오면 안내 요청함.' }]
+            }
+          }
+        ],
+        classes: [
+          { id: 'CLS-M1', name: '중등 심화 수학 A반', subject: '수학', days: ['월', '수', '금'], time: '17:00~18:30', capacity: 4, mainBook: '개념원리 중3-1', subBook: '자체 심화 프린트', workbook: 'RPM 중3-1', progress: '이차함수 심화' },
+          { id: 'CLS-M2', name: '중등 개별 클리닉 수학반 (동시간)', subject: '수학', days: ['월', '수', '금'], time: '17:30~19:00', capacity: 4, mainBook: '개념플러스유형 2-1', subBook: '연산 보충지', workbook: '쎈 중등수학 2-1', progress: '도형의 닮음' },
+          { id: 'CLS-M3', name: '고등 최상위 수리심화반', subject: '수학', days: ['월', '수', '금'], time: '20:30~22:00', capacity: 4, mainBook: '수학의 정석 실력편', subBook: '기출 변형 100제', workbook: '자이스토리 수1', progress: '미분법 활용' },
+          { id: 'CLS-S1', name: '중등 탐구 과학 A반', subject: '과학', days: ['화', '목'], time: '17:30~19:00', capacity: 4, mainBook: '오투 중등과학 3-1', subBook: '실험 탐구 노트', workbook: '하이탑 중학과학', progress: '화학 반응식' },
+          { id: 'CLS-S2', name: '고등 물리·화학 통합반', subject: '과학', days: ['화', '목'], time: '19:30~21:00', capacity: 4, mainBook: '완자 물리학Ⅰ', subBook: '수능특강 발췌', workbook: '마더텅 물리학Ⅰ', progress: '역학적 에너지' },
+          { id: 'CLS-W1', name: '주말 고등 킬러 집중 특강 (3H)', subject: '수학', days: ['토', '일'], time: '09:30~12:30', capacity: 4, mainBook: '카이스트 자체 킬러 모의', subBook: '서술형 첨삭지', workbook: '블랙라벨', progress: '수능 킬러 22번 집중' }
+        ],
+        vacationClasses: [
+          { id: 'VCLS-1', name: '[방학] 중등→고등 공통수학1 완성반', subject: '수학', days: ['월', '수', '금'], time: '14:00~16:00', capacity: 4, mainBook: '개념원리 공통수학1', subBook: '계통 특강 노트', workbook: 'RPM 공통수학1', progress: '다항식과 인수분해' },
+          { id: 'VCLS-2', name: '[방학] 고등 미적분·물리 몰입 특강', subject: '과학', days: ['화', '목', '토'], time: '13:00~16:00', capacity: 4, mainBook: '완자 물리학Ⅰ', subBook: '킬러 기출집', workbook: '수능특강', progress: '전자기장 특강' }
+        ],
+        todos: [
+          { id: 'TD-1', priority: 'A', text: '오늘 교습비 납부일 학생 확인 및 안내 발송', done: false },
+          { id: 'TD-2', priority: 'A', text: '겨울방학 특강반 시간표 최종 확정 및 학부모 공지', done: false },
+          { id: 'TD-3', priority: 'B', text: '강민재(퇴원생) 겨울방학 특강 안부 연락', done: false }
+        ],
+        cashbook: [
+          { id: 'CB-1', date: `${ym}-05`, type: '수입', category: '교습비', desc: '최지우 12월 교습비 (계좌이체)', amount: 740000 },
+          { id: 'CB-2', date: `${ym}-06`, type: '지출', category: '임대료', desc: '학원 상가 임대료 및 관리비', amount: 1100000 },
+          { id: 'CB-3', date: `${ym}-09`, type: '지출', category: '교재비', desc: '겨울방학 특강 교재 일괄 구입', amount: 380000 }
+        ],
+        receipts: [
+          { id: 'RCP-1', no: `RCP-${ym.replace('-', '')}-001`, date: `${ym}-05`, month: ym, studentId: 'STU-102', studentName: '최지우', course: '고등수학 주5회 + 고등과학 주2회', amount: 740000, method: '계좌이체' }
+        ],
+        calendarEvents: [
+          { id: 'EV-1', date: `${ym}-15`, category: 'report', title: '정기 성장보고서 발송', time: '18:00', target: '전체 재원생', memo: '월말 학습 피드백 및 출결 리포트' },
+          { id: 'EV-2', date: `${ym}-25`, category: 'holiday', title: '성탄절 휴원 (보강 별도 안내)', time: '종일', target: '전원', memo: '주말 특강 보강 일정 개별 안내' },
+          { id: 'EV-3', date: `${ym}-28`, category: 'special', title: '겨울방학 몰입 특강 개강', time: '13:00', target: '특강 신청자', memo: '반 정원 4명 이내 소수정예' }
+        ]
+      };
+    }
+
+    function normalizeState(s) {
+      const def = createInitialState();
+      const merged = {
+        ...def,
+        ...(s || {}),
+        academy: { ...def.academy, ...(s && s.academy ? s.academy : {}) },
+        accounts: Array.isArray(s && s.accounts) && s.accounts.length ? s.accounts : def.accounts,
+        officialFees: Array.isArray(s && s.officialFees) && s.officialFees.length ? s.officialFees : def.officialFees,
+        students: Array.isArray(s && s.students) ? s.students : def.students,
+        classes: Array.isArray(s && s.classes) ? s.classes : def.classes,
+        vacationClasses: Array.isArray(s && s.vacationClasses) ? s.vacationClasses : def.vacationClasses,
+        todos: Array.isArray(s && s.todos) ? s.todos : def.todos,
+        cashbook: Array.isArray(s && s.cashbook) ? s.cashbook : def.cashbook,
+        receipts: Array.isArray(s && s.receipts) ? s.receipts : def.receipts,
+        calendarEvents: Array.isArray(s && s.calendarEvents) ? s.calendarEvents : def.calendarEvents
+      };
+      merged.students = merged.students.map(st => ({
+        paidMonths: {},
+        classIds: [],
+        vacClassIds: [],
+        scores: [],
+        consultations: [],
+        history: [],
+        wishMath: [],
+        wishScience: [],
+        purposes: [],
+        prevMethods: [],
+        weaknesses: [],
+        care: { adapt: '우수', hw: 'A(90%↑)', att: '매우 성실', comp: '우수', goalSchool: '', goalMajor: '', weakPoint: '' },
+        ...st
+      }));
+      const normClass = (c, idx) => ({
+        id: c.id || ('CLS-' + idx),
+        name: c.name || '이름 없는 반',
+        subject: c.subject || '수학',
+        days: Array.isArray(c.days) ? c.days : (typeof c.days === 'string' ? c.days.split(/[·,\s]+/).filter(Boolean) : ['월']),
+        time: c.time || (c.startTime && c.endTime ? `${c.startTime}~${c.endTime}` : (c.startTime || '17:00~18:30')),
+        capacity: Number(c.capacity || c.maxCapacity) || 4,
+        mainBook: c.mainBook || c.textbook || '',
+        subBook: c.subBook || '',
+        workbook: c.workbook || '',
+        progress: c.progress || ''
+      });
+      merged.classes = merged.classes.map(normClass);
+      merged.vacationClasses = merged.vacationClasses.map(normClass);
+      merged.cashbook = merged.cashbook.map(r => ({ date: getTodayStr(), type: '수입', category: '', desc: '', amount: 0, ...r }));
+      merged.calendarEvents = merged.calendarEvents.map(ev => ({ date: getTodayStr(), category: 'etc', title: '', time: '', target: '', memo: '', ...ev }));
+      return merged;
+    }
+
+    let state = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? normalizeState(JSON.parse(raw)) : createInitialState();
+      } catch (e) {
+        return createInitialState();
+      }
+    })();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('저장 공간이 부족합니다. 백업 후 불필요한 데이터를 정리해 주세요.');
+      }
+    }
+
+    // UI 임시 상태
+    const ui = {
+      activeTab: 'desk',
+      selectedDate: getTodayStr(),
+      studentFilter: '재원',
+      studentSearch: '',
+      auditSubTab: 'roster', // roster | cashbook | receipt | billing
+      billingMonth: getMonthStr(getTodayStr()),
+      receiptMonth: getMonthStr(getTodayStr()),
+      selectedReceiptId: '',
+      calMonth: getMonthStr(getTodayStr()),
+      refundFee: 320000,
+      refundTotal: 12,
+      refundPassed: 3,
+      notifyStudentId: '',
+      notifyText: '',
+      notifyFiles: []
+    };
+
+    function getPrimaryAccount() {
+      return state.accounts.find(a => a.primary) || state.accounts[0] || { id: 'NONE', bank: '계좌미등록', number: '-', holder: '-' };
+    }
+
+    function getActiveClasses() {
+      return state.termMode === 'vacation' ? state.vacationClasses : state.classes;
+    }
+
+    function getStudentClassField() {
+      return state.termMode === 'vacation' ? 'vacClassIds' : 'classIds';
+    }
+
+    function setTab(tabId) {
+      ui.activeTab = tabId;
+      toggleMobileSidebar(false);
+      render();
+    }
+
+    function setTermMode(mode) {
+      state.termMode = mode;
+      saveState();
+      render();
+      showToast(mode === 'vacation' ? '방학중 특강 모드로 전환되었습니다.' : '학기중 정규 모드로 전환되었습니다.');
+    }
+
+    function copyAccount(accId) {
+      const a = state.accounts.find(x => x.id === accId) || getPrimaryAccount();
+      copyText(`${a.bank} ${a.number} (예금주: ${a.holder})`, '수납계좌가 복사되었습니다.');
+    }
+
+    function shiftDeskDate(days) {
+      const d = new Date(ui.selectedDate + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      ui.selectedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      render();
+    }
+
+    function shiftCalMonth(delta) {
+      const parts = ui.calMonth.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1 + delta, 1);
+      ui.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      render();
+    }
+
+    // =========================================================================
+    // 3. 메인 렌더링 엔진
+    // =========================================================================
+    const NAV_ITEMS = [
+      { id: 'desk', label: '오늘의 데스크', icon: 'desk' },
+      { id: 'students', label: '학생 · 상담 관리', icon: 'students' },
+      { id: 'timetable', label: '시간표 · 반별 교재', icon: 'timetable' },
+      { id: 'tuition', label: '교습비 · 계좌 · 반환규정', icon: 'tuition' },
+      { id: 'audit', label: '교육청 감사 자료', icon: 'audit' },
+      { id: 'calendar', label: '월간 학원 운영표', icon: 'calendar' },
+      { id: 'notify', label: '알림 · 보고서 · 블로그', icon: 'notify' },
+      { id: 'alumni', label: '퇴원생 사후관리', icon: 'alumni' }
+    ];
+
+    function render() {
+      // 헤더 정보 업데이트
+      const hdrPhone = document.getElementById('hdr-phone');
+      const hdrWeb = document.getElementById('hdr-web');
+      if (hdrPhone) hdrPhone.textContent = state.academy.phone;
+      if (hdrWeb) hdrWeb.textContent = state.academy.website;
+
+      const btnSem = document.getElementById('btn-term-semester');
+      const btnVac = document.getElementById('btn-term-vacation');
+      if (btnSem && btnVac) {
+        btnSem.className = `px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${state.termMode === 'semester' ? 'bg-white text-[#0F2557] shadow-xs' : 'text-sky-100 hover:bg-white/10'}`;
+        btnVac.className = `px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${state.termMode === 'vacation' ? 'bg-[#29ABE2] text-white shadow-xs' : 'text-sky-100 hover:bg-white/10'}`;
+      }
+
+      // 사이드바 대표 계좌 카드
+      const acc = getPrimaryAccount();
+      document.getElementById('sidebar-account-box').innerHTML = `
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] font-black text-[#0F2557]">대표 수납계좌</span>
+          <button onclick="copyAccount('${esc(acc.id)}')" class="text-[11px] font-extrabold text-[#29ABE2] hover:underline cursor-pointer">복사</button>
+        </div>
+        <div class="text-xs font-black text-[#0F2557] truncate">${esc(acc.bank)} ${esc(acc.number)}</div>
+        <div class="text-[11px] text-slate-500 truncate mt-0.5">예금주: ${esc(acc.holder)}</div>
+      `;
+
+      // 사이드바 설정 아이콘
+      const setIcon = document.getElementById('setting-btn-icon');
+      if (setIcon) setIcon.innerHTML = pictorialIcon('setting', 'w-4 h-4');
+
+      // 사이드바 8개 메뉴
+      document.getElementById('sidebar-nav').innerHTML = NAV_ITEMS.map(item => {
+        const active = ui.activeTab === item.id;
+        return `
+          <button onclick="setTab('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${active ? 'bg-[#0F2557] text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
+            <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-white/15' : 'bg-slate-100'}">${pictorialIcon(item.icon, 'w-5 h-5')}</span>
+            <span class="truncate">${item.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 메인 탭 콘텐츠 렌더링
+      const main = document.getElementById('main-content');
+      try {
+        if (ui.activeTab === 'desk') main.innerHTML = renderDesk();
+        else if (ui.activeTab === 'students') main.innerHTML = renderStudents();
+        else if (ui.activeTab === 'timetable') main.innerHTML = renderTimetable();
+        else if (ui.activeTab === 'tuition') main.innerHTML = renderTuition();
+        else if (ui.activeTab === 'audit') main.innerHTML = renderAudit();
+        else if (ui.activeTab === 'calendar') main.innerHTML = renderCalendar();
+        else if (ui.activeTab === 'notify') main.innerHTML = renderNotify();
+        else if (ui.activeTab === 'alumni') main.innerHTML = renderAlumni();
+      } catch (err) {
+        console.error(err);
+        main.innerHTML = `<div class="card p-6 text-xs text-[#C1272D] font-bold">화면 표시 중 오류가 발생했습니다: ${esc(err.message)}</div>`;
+      }
+    }
+
+    // =========================================================================
+    // 4. [탭 1] 오늘의 데스크
+    // =========================================================================
+    function getBillingAlerts(ym) {
+      const today = new Date();
+      const todayDay = today.getDate();
+      const currentYm = getMonthStr(getTodayStr());
+      const active = state.students.filter(s => s.status === '재원');
+      const alerts = [];
+
+      active.forEach(st => {
+        const isPaid = !!(st.paidMonths && st.paidMonths[ym]);
+        if (isPaid) return;
+        const bDay = Number(st.billingDay) || 5;
+        let diff = bDay - todayDay;
+        if (ym !== currentYm) diff = 0;
+
+        if (diff <= 3) {
+          let badge = '';
+          let cls = '';
+          if (diff === 0) { badge = '오늘 청구일 (D-Day)'; cls = 'bg-[#C1272D] text-white'; }
+          else if (diff < 0) { badge = `미납 +${Math.abs(diff)}일 경과`; cls = 'bg-rose-100 text-[#C1272D]'; }
+          else { badge = `청구 D-${diff}`; cls = 'bg-amber-100 text-amber-800'; }
+          alerts.push({ student: st, diff, badge, cls });
+        }
+      });
+      return alerts.sort((a, b) => a.diff - b.diff);
+    }
+
+    function renderDesk() {
+      const ym = getMonthStr(getTodayStr());
+      const dow = getDowKo(ui.selectedDate);
+      const activeClasses = getActiveClasses().filter(c => Array.isArray(c.days) && c.days.includes(dow));
+      const classField = getStudentClassField();
+      const billingAlerts = getBillingAlerts(ym);
+
+      const alumniAlerts = state.students.filter(s => s.status === '퇴원' && s.alumni && s.alumni.nextContactDate).map(s => {
+        const diff = Math.round((new Date(s.alumni.nextContactDate + 'T00:00:00') - new Date(getTodayStr() + 'T00:00:00')) / 86400000);
+        return { student: s, diff };
+      }).filter(x => x.diff <= 7).sort((a, b) => a.diff - b.diff);
+
+      return `
+        <div class="space-y-5">
+          <!-- 1. 교습비 청구일 자동 확인 위젯 -->
+          <div class="card p-4 border-l-4 border-l-[#C1272D]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm sm:text-base font-black text-[#0F2557]">${ym} 교습비 자동 청구 확인 (D-3 ~ 미납)</h2>
+                <p class="text-xs text-slate-500">납부일 도래 학생을 자동 감지합니다. 수납 완료 시 금전출납부·영수증이 자동 반영됩니다.</p>
+              </div>
+              <button onclick="ui.auditSubTab='billing'; setTab('audit');" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black text-[#0F2557] cursor-pointer">전체 청구표 보기 →</button>
+            </div>
+            ${billingAlerts.length === 0 ? `
+              <div class="p-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">현재 청구 임박 또는 미납된 재원생이 없습니다.</div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                ${billingAlerts.map(a => `
+                  <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                      <div>
+                        <span class="text-sm font-black text-[#0F2557]">${esc(a.student.name)}</span>
+                        <span class="text-[11px] text-slate-500 ml-1">${esc(a.student.school)} ${esc(a.student.grade)}</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${a.cls}">${a.badge}</span>
+                    </div>
+                    <div class="text-xs text-slate-600 flex items-center justify-between">
+                      <span>매월 ${a.student.billingDay || 5}일</span>
+                      <strong class="text-[#0F2557]">${Number(a.student.tuition).toLocaleString()}원</strong>
+                    </div>
+                    <div class="flex gap-1.5 pt-1">
+                      <button onclick="markStudentPaid('${a.student.id}','${ym}')" class="flex-1 py-1.5 bg-[#0F2557] hover:bg-[#19387d] text-white text-[11px] font-black rounded-lg cursor-pointer">수납완료(장부반영)</button>
+                      <button onclick="openBillingNotify('${a.student.id}')" class="px-2.5 py-1.5 bg-[#FEE500] text-[#191919] text-[11px] font-black rounded-lg cursor-pointer">청구알림</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+            <!-- 2. 수업일별 출결·진도 체크 -->
+            <div class="xl:col-span-2 space-y-4">
+              <div class="card p-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-black text-[#0F2557]">수업일별 출결 · 진도 관리 (${ui.selectedDate} ${dow}요일)</h2>
+                  <p class="text-xs text-slate-500">${state.termMode === 'vacation' ? '방학중 특강' : '학기중 정규'} · 동시간대 중복 수업 모두 표시</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="shiftDeskDate(-1)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black text-[#0F2557] cursor-pointer">◀</button>
+                  <button onclick="ui.selectedDate=getTodayStr(); render();" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-xs font-black text-[#0284C7] cursor-pointer">오늘</button>
+                  <button onclick="shiftDeskDate(1)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black text-[#0F2557] cursor-pointer">▶</button>
+                  <input type="date" value="${ui.selectedDate}" onchange="ui.selectedDate=this.value; render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-black text-[#0F2557]" />
+                </div>
+              </div>
+
+              ${activeClasses.length === 0 ? `
+                <div class="card p-8 text-center text-xs text-slate-400">${dow}요일에 편성된 수업이 없습니다. [시간표 · 반별 교재] 탭에서 반을 개설해 주세요.</div>
+              ` : activeClasses.map(cls => {
+                const enrolled = state.students.filter(s => s.status === '재원' && (s[classField] || []).includes(cls.id));
+                const isMath = cls.subject === '수학';
+                return `
+                  <div class="card overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-white ${isMath ? 'bg-[#0F2557]' : 'bg-[#29ABE2]'}">${esc(cls.subject)}</span>
+                        <span class="text-sm font-black text-[#0F2557]">${esc(cls.name)}</span>
+                        <span class="text-xs font-bold text-slate-500">${esc(cls.time)}</span>
+                      </div>
+                      <span class="text-xs font-black text-slate-500">${enrolled.length} / ${cls.capacity}명</span>
+                    </div>
+                    <div class="divide-y divide-slate-100">
+                      ${enrolled.length === 0 ? `<div class="p-4 text-xs text-slate-400 text-center">배정된 재원생이 없습니다.</div>` : enrolled.map(st => {
+                        const rec = (st.history || []).find(h => h.date === ui.selectedDate && h.className === cls.name) || { attendance: '출석', homework: '상', progress: cls.progress || '', memo: '' };
+                        return `
+                          <div class="p-3.5 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <button onclick="openStudentDetail('${st.id}')" class="text-sm font-black text-[#0F2557] hover:text-[#29ABE2] cursor-pointer">${esc(st.name)} <span class="text-xs font-normal text-slate-400">${esc(st.school)} ${esc(st.grade)}</span></button>
+                              <div class="flex flex-wrap items-center gap-2">
+                                <div class="flex items-center gap-1">
+                                  ${['출석', '지각', '결석', '보강'].map(att => `
+                                    <button onclick="saveDailyRecord('${st.id}','${cls.id}','attendance','${att}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${rec.attendance === att ? (att === '출석' ? 'bg-emerald-600 text-white' : att === '결석' ? 'bg-[#C1272D] text-white' : 'bg-amber-500 text-white') : 'bg-slate-100 text-slate-600'}">${att}</button>
+                                  `).join('')}
+                                </div>
+                                <div class="flex items-center gap-1">
+                                  <span class="text-[11px] text-slate-400">과제:</span>
+                                  ${['상', '중', '하'].map(hw => `
+                                    <button onclick="saveDailyRecord('${st.id}','${cls.id}','homework','${hw}')" class="w-6 h-6 rounded-lg text-[11px] font-bold cursor-pointer ${rec.homework === hw ? 'bg-[#0F2557] text-white' : 'bg-slate-100 text-slate-600'}">${hw}</button>
+                                  `).join('')}
+                                </div>
+                              </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                              <input id="prog-${cls.id}-${st.id}" value="${esc(rec.progress)}" placeholder="오늘의 수업 진도..." class="sm:col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                              <input id="memo-${cls.id}-${st.id}" value="${esc(rec.memo)}" placeholder="학습 태도 및 관찰 메모..." class="sm:col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                              <button onclick="saveDailyText('${cls.id}','${st.id}')" class="sm:col-span-2 py-1.5 bg-[#0F2557] hover:bg-[#19387d] text-white text-xs font-bold rounded-lg cursor-pointer">기록 저장</button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- 3. 우측: 프랭클린 플래너 A/B/C 할 일 & 퇴원생 연락 알림 -->
+            <div class="space-y-4">
+              <div class="card p-4">
+                <h3 class="text-sm font-black text-[#0F2557] mb-3">프랭클린 플래너 · 오늘의 우선순위</h3>
+                <form onsubmit="addTodo(event)" class="flex gap-1.5 mb-3">
+                  <select id="todo-pri" class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-black text-[#0F2557]">
+                    <option value="A">A</option><option value="B">B</option><option value="C">C</option>
+                  </select>
+                  <input id="todo-txt" placeholder="오늘 처리할 학원 업무..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                  <button type="submit" class="px-3 py-1.5 bg-[#0F2557] text-white text-xs font-black rounded-lg cursor-pointer">추가</button>
+                </form>
+                <div class="space-y-1.5">
+                  ${state.todos.map(t => `
+                    <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo('${t.id}')" class="w-4 h-4 accent-[#0F2557]" />
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${t.priority === 'A' ? 'bg-rose-100 text-[#C1272D]' : t.priority === 'B' ? 'bg-sky-100 text-[#0284C7]' : 'bg-slate-200 text-slate-600'}">${t.priority}</span>
+                        <span class="text-xs truncate ${t.done ? 'line-through text-slate-400' : 'text-slate-700 font-semibold'}">${esc(t.text)}</span>
+                      </label>
+                      <button onclick="deleteTodo('${t.id}')" class="text-slate-400 hover:text-[#C1272D] text-xs px-1 cursor-pointer">✕</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="card p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="text-sm font-black text-[#0F2557]">퇴원생 사후관리 임박 알림</h3>
+                  <button onclick="setTab('alumni')" class="text-[11px] font-bold text-[#29ABE2] hover:underline cursor-pointer">전체보기</button>
+                </div>
+                ${alumniAlerts.length === 0 ? `<p class="text-xs text-slate-400">7일 이내 예정된 사후관리 연락이 없습니다.</p>` : `
+                  <div class="space-y-2">
+                    ${alumniAlerts.map(x => `
+                      <div class="p-2.5 rounded-xl bg-rose-50/60 border border-rose-100 flex items-center justify-between">
+                        <div>
+                          <div class="text-xs font-black text-[#0F2557]">${esc(x.student.name)} <span class="text-[10px] text-[#C1272D]">(${x.diff === 0 ? 'D-Day' : x.diff < 0 ? '+' + Math.abs(x.diff) + '일' : 'D-' + x.diff})</span></div>
+                          <div class="text-[11px] text-slate-500">예정일: ${esc(x.student.alumni.nextContactDate)}</div>
+                        </div>
+                        <button onclick="setTab('alumni')" class="px-2.5 py-1 bg-[#0F2557] text-white text-[11px] font-bold rounded-lg cursor-pointer">관리</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveDailyRecord(studentId, clsId, field, val) {
+      const st = state.students.find(s => s.id === studentId);
+      const cls = getActiveClasses().find(c => c.id === clsId);
+      if (!st || !cls) return;
+      if (!st.history) st.history = [];
+      let rec = st.history.find(h => h.date === ui.selectedDate && h.className === cls.name);
+      if (!rec) {
+        rec = { date: ui.selectedDate, className: cls.name, attendance: '출석', homework: '상', progress: cls.progress || '', memo: '' };
+        st.history.unshift(rec);
+      }
+      rec[field] = val;
+      saveState();
+      render();
+    }
+
+    function saveDailyText(clsId, studentId) {
+      const cls = getActiveClasses().find(c => c.id === clsId);
+      const st = state.students.find(s => s.id === studentId);
+      if (!st || !cls) return;
+      const prog = document.getElementById(`prog-${clsId}-${studentId}`)?.value || '';
+      const memo = document.getElementById(`memo-${clsId}-${studentId}`)?.value || '';
+      if (!st.history) st.history = [];
+      let rec = st.history.find(h => h.date === ui.selectedDate && h.className === cls.name);
+      if (!rec) {
+        rec = { date: ui.selectedDate, className: cls.name, attendance: '출석', homework: '상', progress: prog, memo };
+        st.history.unshift(rec);
+      } else {
+        rec.progress = prog;
+        rec.memo = memo;
+      }
+      saveState();
+      showToast(`${st.name} 학생의 출결·진도 기록이 저장되었습니다.`);
+    }
+
+    function addTodo(e) {
+      e.preventDefault();
+      const pri = document.getElementById('todo-pri').value;
+      const txt = document.getElementById('todo-txt').value.trim();
+      if (!txt) return;
+      state.todos.unshift({ id: 'TD-' + Date.now(), priority: pri, text: txt, done: false });
+      saveState();
+      render();
+    }
+
+    function toggleTodo(id) {
+      const t = state.todos.find(x => x.id === id);
+      if (t) { t.done = !t.done; saveState(); render(); }
+    }
+
+    function deleteTodo(id) {
+      state.todos = state.todos.filter(x => x.id !== id);
+      saveState();
+      render();
+    }
+
+    function markStudentPaid(studentId, ym) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      if (!st.paidMonths) st.paidMonths = {};
+      if (st.paidMonths[ym]) {
+        showToast('이미 해당 월 수납이 완료된 학생입니다.');
+        return;
+      }
+      st.paidMonths[ym] = true;
+      const today = getTodayStr();
+      const amt = Number(st.tuition) || 0;
+      state.cashbook.unshift({
+        id: 'CB-' + Date.now(),
+        date: today,
+        type: '수입',
+        category: '교습비',
+        desc: `${st.name} ${ym} 교습비 수납`,
+        amount: amt
+      });
+      const seq = String(state.receipts.length + 1).padStart(3, '0');
+      state.receipts.unshift({
+        id: 'RCP-' + Date.now(),
+        no: `RCP-${ym.replace('-', '')}-${seq}`,
+        date: today,
+        month: ym,
+        studentId: st.id,
+        studentName: st.name,
+        course: st.courseLabel || '정규 과정',
+        amount: amt,
+        method: '계좌이체'
+      });
+      saveState();
+      render();
+      showToast(`${st.name} 학생 ${ym} 교습비 수납 완료 (금전출납부·영수증 자동 반영)`);
+    }
+
+    function openBillingNotify(studentId) {
+      ui.notifyStudentId = studentId;
+      ui.activeTab = 'notify';
+      render();
+      applyNotifyTemplate('billing');
+    }
+
+    // =========================================================================
+    // 5. [탭 2] 학생 · 상담 관리 (양식01 4단계 입력 및 A4 출력)
+    // =========================================================================
+    function renderStudents() {
+      const q = ui.studentSearch.trim();
+      const list = state.students.filter(s => {
+        const mStatus = ui.studentFilter === '전체' || s.status === ui.studentFilter;
+        const mQuery = !q || s.name.includes(q) || s.school.includes(q) || (s.parentPhone || '').includes(q) || (s.phone || '').includes(q);
+        return mStatus && mQuery;
+      });
+
+      return `
+        <div class="space-y-4">
+          <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-1.5">
+              ${['재원', '휴원', '상담대기', '퇴원', '전체'].map(st => {
+                const cnt = st === '전체' ? state.students.length : state.students.filter(x => x.status === st).length;
+                return `<button onclick="ui.studentFilter='${st}'; render();" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${ui.studentFilter === st ? 'bg-[#0F2557] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${st} (${cnt})</button>`;
+              }).join('')}
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <input id="student-search-inp" value="${esc(ui.studentSearch)}" oninput="onStudentSearch(this.value)" placeholder="학생명·학교·전화번호 검색..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-52" />
+              <button onclick="openStudentFormModal()" class="px-4 py-2 bg-[#0F2557] hover:bg-[#19387d] text-white text-xs font-black rounded-xl cursor-pointer">+ 신규 학생/상담 등록</button>
+            </div>
+          </div>
+
+          <div id="student-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${list.length ? list.map(st => renderStudentCardHtml(st)).join('') : '<div class="col-span-full card p-8 text-center text-xs text-slate-400">해당 조건의 학생이 없습니다.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStudentCardHtml(st) {
+      return `
+        <div class="card p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between">
+              <div onclick="openStudentDetail('${st.id}')" class="cursor-pointer">
+                <div class="flex items-center gap-2">
+                  <span class="text-base font-black text-[#0F2557] hover:text-[#29ABE2]">${esc(st.name)}</span>
+                  <span class="text-xs font-bold text-slate-500">${esc(st.school)} ${esc(st.grade)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">시작일: ${esc(st.startDate || '-')} | 납부일: 매월 ${st.billingDay || 5}일</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black ${st.status === '재원' ? 'bg-emerald-100 text-emerald-700' : st.status === '퇴원' ? 'bg-rose-100 text-[#C1272D]' : 'bg-amber-100 text-amber-700'}">${esc(st.status)}</span>
+            </div>
+            <div class="mt-2.5 text-xs text-slate-600 space-y-1">
+              <div><span class="text-slate-400">수강:</span> <strong class="text-[#0F2557]">${esc(st.courseLabel || '-')}</strong> (${Number(st.tuition || 0).toLocaleString()}원)</div>
+              <div><span class="text-slate-400">학생폰:</span> ${esc(st.phone || '-')}</div>
+              <div><span class="text-slate-400">학부모:</span> ${esc(st.parentName || '-')} (${esc(st.parentPhone || '-')})</div>
+            </div>
+          </div>
+          <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex gap-1">
+              <a href="tel:${esc(st.parentPhone)}" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-[11px] font-bold">전화</a>
+              <a href="sms:${esc(st.parentPhone)}" class="px-2.5 py-1 bg-sky-50 text-[#0284C7] rounded-lg text-[11px] font-bold">문자</a>
+              <button onclick="openBillingNotify('${st.id}')" class="px-2.5 py-1 bg-[#FEE500] text-[#191919] rounded-lg text-[11px] font-bold cursor-pointer">카톡/알림</button>
+            </div>
+            <div class="flex gap-1">
+              <button onclick="openStudentFormModal('${st.id}')" class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">수정</button>
+              <button onclick="openStudentDetail('${st.id}')" class="px-2.5 py-1 bg-[#0F2557] text-white rounded-lg text-[11px] font-bold cursor-pointer">상세·양식</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function onStudentSearch(val) {
+      ui.studentSearch = val;
+      const grid = document.getElementById('student-cards-grid');
+      if (!grid) return;
+      const q = val.trim();
+      const list = state.students.filter(s => {
+        const mStatus = ui.studentFilter === '전체' || s.status === ui.studentFilter;
+        const mQuery = !q || s.name.includes(q) || s.school.includes(q) || (s.parentPhone || '').includes(q) || (s.phone || '').includes(q);
+        return mStatus && mQuery;
+      });
+      grid.innerHTML = list.map(st => renderStudentCardHtml(st)).join('') || '<div class="col-span-full card p-8 text-center text-xs text-slate-400">검색 결과가 없습니다.</div>';
+    }
+
+    // 학생 등록/수정 모달 (양식01 4단계 탭)
+    function openStudentFormModal(editId) {
+      const existing = editId ? state.students.find(s => s.id === editId) : null;
+      const st = existing || {
+        id: '', clientNo: `2026-${String(state.students.length + 1).padStart(3, '0')}`,
+        consultDate: getTodayStr(), startDate: getTodayStr(), billingDay: 5,
+        name: '', school: '', schoolLevel: '중', grade: '1학년', track: '이과계열',
+        phone: '', parentName: '', parentRel: '모', parentPhone: '',
+        parent2Name: '', parent2Rel: '부', parent2Phone: '', address: '',
+        status: '재원', courseLabel: '', tuition: 270000,
+        wishMath: [], wishScience: [], purposes: [], prevMethods: [], prevAcademy: '',
+        mathProgress: '', sciProgress: '', recentMathScore: '', recentMathMock: '',
+        recentSciScore: '', recentSciMock: '', weaknesses: [], weaknessDetail: '',
+        levelTestStatus: '예정', levelTestMath: '', levelTestSci: '', directorDiag: '',
+        recClass: '', recDays: '', regConclusion: '당일 등록 (결제 완료)',
+        parentReq: '', extraNote: '', agreedGuide: ''
+      };
+
+      const mathOpts = ['중등수학', '공통수학(I/II)', '대수', '미적분', '확률과통계', '미적분II', '기하'];
+      const sciOpts = ['중등과학', '통합과학(I/II)', '물리학', '화학', '생명과학', '지구과학', '심화'];
+      const purpOpts = ['내신(지필+수행) 완벽 대비', '수능 모의고사 등급 향상', '선행 학습 위주', '기초 개념 후행·보완'];
+      const prevOpts = ['대형 단과 학원', '소수 정예 보습 학원', '개인 과외', '공부방', '인강', '독학'];
+      const weakOpts = ['연산 실수', '응용/심화문제 포기', '시간 부족', '개념 이해 부족', '학습 습관 부재'];
+
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-black text-[#0F2557]">${existing ? '학생·상담 정보 수정 (양식01)' : '신규 학생 및 상담 등록 (양식01)'}</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-800 text-lg font-bold cursor-pointer">✕</button>
+          </div>
+
+          <div class="flex gap-1.5 my-3 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="switchFormTab(1)" id="ftab-1" class="px-3 py-1.5 rounded-lg text-xs font-black bg-[#0F2557] text-white cursor-pointer">1. 기본·납부정보</button>
+            <button type="button" onclick="switchFormTab(2)" id="ftab-2" class="px-3 py-1.5 rounded-lg text-xs font-black bg-slate-100 text-slate-600 cursor-pointer">2. 희망과목·목적</button>
+            <button type="button" onclick="switchFormTab(3)" id="ftab-3" class="px-3 py-1.5 rounded-lg text-xs font-black bg-slate-100 text-slate-600 cursor-pointer">3. 이전학습·성적</button>
+            <button type="button" onclick="switchFormTab(4)" id="ftab-4" class="px-3 py-1.5 rounded-lg text-xs font-black bg-slate-100 text-slate-600 cursor-pointer">4. 진단·반배정</button>
+          </div>
+
+          <form id="student-form" onsubmit="saveStudentForm(event, '${esc(st.id)}')" class="space-y-3 text-xs">
+            <!-- STEP 1 -->
+            <div id="fsec-1" class="space-y-3">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div><label class="font-bold text-slate-500">고객번호</label><input name="clientNo" value="${esc(st.clientNo)}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">상담일시</label><input type="date" name="consultDate" value="${esc(st.consultDate)}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-[#0F2557]">수업시작일 *</label><input type="date" name="startDate" value="${esc(st.startDate)}" class="w-full px-2.5 py-2 rounded-lg border border-sky-300 bg-sky-50/40 mt-1 font-bold" /></div>
+                <div><label class="font-bold text-[#C1272D]">교습비 납부일 (매월) *</label><input type="number" min="1" max="31" name="billingDay" value="${esc(st.billingDay || 5)}" class="w-full px-2.5 py-2 rounded-lg border border-rose-300 bg-rose-50/40 mt-1 font-black" /></div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div><label class="font-bold text-slate-500">학생 성명 *</label><input required name="name" value="${esc(st.name)}" class="w-full px-2.5 py-2 rounded-lg border mt-1 font-bold" /></div>
+                <div><label class="font-bold text-slate-500">학교명</label><input name="school" value="${esc(st.school)}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">학교급/학년</label>
+                  <div class="flex gap-1 mt-1">
+                    <select name="schoolLevel" class="px-2 py-2 rounded-lg border"><option ${st.schoolLevel==='초'?'selected':''}>초</option><option ${st.schoolLevel==='중'?'selected':''}>중</option><option ${st.schoolLevel==='고'?'selected':''}>고</option></select>
+                    <input name="grade" value="${esc(st.grade)}" placeholder="3학년" class="w-full px-2 py-2 rounded-lg border" />
+                  </div>
+                </div>
+                <div><label class="font-bold text-slate-500">계열/상태</label>
+                  <div class="flex gap-1 mt-1">
+                    <select name="track" class="w-1/2 px-1.5 py-2 rounded-lg border"><option ${st.track==='이과계열'?'selected':''}>이과계열</option><option ${st.track==='문과계열'?'selected':''}>문과계열</option><option ${st.track==='미정'?'selected':''}>미정</option></select>
+                    <select name="status" class="w-1/2 px-1.5 py-2 rounded-lg border font-bold"><option ${st.status==='재원'?'selected':''}>재원</option><option ${st.status==='휴원'?'selected':''}>휴원</option><option ${st.status==='상담대기'?'selected':''}>상담대기</option><option ${st.status==='퇴원'?'selected':''}>퇴원</option></select>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div><label class="font-bold text-[#0F2557]">학생 전화번호</label><input name="phone" value="${esc(st.phone)}" placeholder="010-0000-0000" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">학부모1 성함/관계</label>
+                  <div class="flex gap-1 mt-1">
+                    <input name="parentName" value="${esc(st.parentName)}" placeholder="성함" class="w-2/3 px-2 py-2 rounded-lg border" />
+                    <input name="parentRel" value="${esc(st.parentRel)}" placeholder="모/부" class="w-1/3 px-2 py-2 rounded-lg border" />
+                  </div>
+                </div>
+                <div><label class="font-bold text-slate-500">학부모1 연락처 *</label><input required name="parentPhone" value="${esc(st.parentPhone)}" placeholder="010-0000-0000" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div><label class="font-bold text-slate-500">학부모2 성함/관계</label>
+                  <div class="flex gap-1 mt-1">
+                    <input name="parent2Name" value="${esc(st.parent2Name || '')}" placeholder="선택" class="w-2/3 px-2 py-2 rounded-lg border" />
+                    <input name="parent2Rel" value="${esc(st.parent2Rel || '')}" placeholder="관계" class="w-1/3 px-2 py-2 rounded-lg border" />
+                  </div>
+                </div>
+                <div><label class="font-bold text-slate-500">학부모2 연락처</label><input name="parent2Phone" value="${esc(st.parent2Phone || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">거주지</label><input name="address" value="${esc(st.address || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                <div>
+                  <label class="font-bold text-slate-500">공식 교습비표에서 빠른선택</label>
+                  <select onchange="applyFeePreset(this.value)" class="w-full px-2.5 py-2 rounded-lg border mt-1 bg-slate-50">
+                    <option value="">-- 수강과정 선택 시 자동입력 --</option>
+                    ${state.officialFees.map(f => `<option value="${esc(f.course + ' ' + f.time)}|${f.fee}">${esc(f.course)} (${esc(f.time)}) - ${f.fee.toLocaleString()}원</option>`).join('')}
+                  </select>
+                </div>
+                <div><label class="font-bold text-slate-500">수강 과목명</label><input id="inp-courseLabel" name="courseLabel" value="${esc(st.courseLabel)}" class="w-full px-2.5 py-2 rounded-lg border mt-1 font-bold" /></div>
+                <div><label class="font-bold text-slate-500">월 교습비 (원)</label><input id="inp-tuition" type="number" name="tuition" value="${esc(st.tuition)}" class="w-full px-2.5 py-2 rounded-lg border mt-1 font-black text-[#0F2557]" /></div>
+              </div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div id="fsec-2" class="hidden space-y-3">
+              <div>
+                <label class="font-black text-[#0F2557] block mb-1.5">[수학] 희망 수강 과목 (중복체크)</label>
+                <div class="flex flex-wrap gap-2">${mathOpts.map(o => `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-slate-50 cursor-pointer"><input type="checkbox" name="wishMath" value="${o}" ${(st.wishMath||[]).includes(o)?'checked':''} /><span>${o}</span></label>`).join('')}</div>
+              </div>
+              <div>
+                <label class="font-black text-[#29ABE2] block mb-1.5">[과학] 희망 수강 과목 (중복체크)</label>
+                <div class="flex flex-wrap gap-2">${sciOpts.map(o => `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-slate-50 cursor-pointer"><input type="checkbox" name="wishScience" value="${o}" ${(st.wishScience||[]).includes(o)?'checked':''} /><span>${o}</span></label>`).join('')}</div>
+              </div>
+              <div>
+                <label class="font-black text-slate-700 block mb-1.5">수강 목적</label>
+                <div class="flex flex-wrap gap-2">${purpOpts.map(o => `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-slate-50 cursor-pointer"><input type="checkbox" name="purposes" value="${o}" ${(st.purposes||[]).includes(o)?'checked':''} /><span>${o}</span></label>`).join('')}</div>
+              </div>
+            </div>
+
+            <!-- STEP 3 -->
+            <div id="fsec-3" class="hidden space-y-3">
+              <div>
+                <label class="font-bold text-slate-600 block mb-1">이전 학습방법</label>
+                <div class="flex flex-wrap gap-2">${prevOpts.map(o => `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-slate-50 cursor-pointer"><input type="checkbox" name="prevMethods" value="${o}" ${(st.prevMethods||[]).includes(o)?'checked':''} /><span>${o}</span></label>`).join('')}</div>
+              </div>
+              <div><label class="font-bold text-slate-500">가장 최근 수강 학원명 / 학습기간</label><input name="prevAcademy" value="${esc(st.prevAcademy || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div><label class="font-bold text-slate-500">[수학] 선행 진도</label><input name="mathProgress" value="${esc(st.mathProgress || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">[과학] 선행 진도</label><input name="sciProgress" value="${esc(st.sciProgress || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div><label class="font-bold text-slate-500">수학 직전 내신</label><input name="recentMathScore" value="${esc(st.recentMathScore || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">수학 모의고사</label><input name="recentMathMock" value="${esc(st.recentMathMock || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">과학 직전 내신</label><input name="recentSciScore" value="${esc(st.recentSciScore || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">과학 모의고사</label><input name="recentSciMock" value="${esc(st.recentSciMock || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+              </div>
+              <div>
+                <label class="font-bold text-slate-600 block mb-1">학생의 취약점 (학부모 판단)</label>
+                <div class="flex flex-wrap gap-2">${weakOpts.map(o => `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-slate-50 cursor-pointer"><input type="checkbox" name="weaknesses" value="${o}" ${(st.weaknesses||[]).includes(o)?'checked':''} /><span>${o}</span></label>`).join('')}</div>
+                <input name="weaknessDetail" value="${esc(st.weaknessDetail || '')}" placeholder="취약점 상세 내용..." class="w-full px-2.5 py-2 rounded-lg border mt-2" />
+              </div>
+            </div>
+
+            <!-- STEP 4 -->
+            <div id="fsec-4" class="hidden space-y-3">
+              <div class="grid grid-cols-3 gap-2">
+                <div><label class="font-bold text-slate-500">레벨테스트 실시여부</label><select name="levelTestStatus" class="w-full px-2.5 py-2 rounded-lg border mt-1"><option ${st.levelTestStatus==='완료'?'selected':''}>완료</option><option ${st.levelTestStatus==='미실시'?'selected':''}>미실시</option><option ${st.levelTestStatus==='예정'?'selected':''}>예정</option></select></div>
+                <div><label class="font-bold text-slate-500">테스트 수학(점)</label><input name="levelTestMath" value="${esc(st.levelTestMath || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">테스트 과학(점)</label><input name="levelTestSci" value="${esc(st.levelTestSci || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+              </div>
+              <div><label class="font-bold text-slate-500">테스트 분석 및 원장 진단</label><textarea name="directorDiag" rows="2" class="w-full px-2.5 py-2 rounded-lg border mt-1">${esc(st.directorDiag || '')}</textarea></div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div><label class="font-bold text-slate-500">반 배정 추천</label><input name="recClass" value="${esc(st.recClass || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">수업요일 및 시간</label><input name="recDays" value="${esc(st.recDays || '')}" class="w-full px-2.5 py-2 rounded-lg border mt-1" /></div>
+                <div><label class="font-bold text-slate-500">등록 결론</label><select name="regConclusion" class="w-full px-2.5 py-2 rounded-lg border mt-1"><option ${st.regConclusion==='당일 등록 (결제 완료)'?'selected':''}>당일 등록 (결제 완료)</option><option ${st.regConclusion==='보류/고민'?'selected':''}>보류/고민</option><option ${st.regConclusion==='미등록'?'selected':''}>미등록</option></select></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div><label class="font-bold text-slate-500">학부모 의견·요구사항</label><textarea name="parentReq" rows="2" class="w-full px-2.5 py-2 rounded-lg border mt-1">${esc(st.parentReq || '')}</textarea></div>
+                <div><label class="font-bold text-slate-500">추가 보완 사항</label><textarea name="extraNote" rows="2" class="w-full px-2.5 py-2 rounded-lg border mt-1">${esc(st.extraNote || '')}</textarea></div>
+                <div><label class="font-bold text-slate-500">합의한 지도사항</label><textarea name="agreedGuide" rows="2" class="w-full px-2.5 py-2 rounded-lg border mt-1">${esc(st.agreedGuide || '')}</textarea></div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">취소</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-[#0F2557] text-white font-black cursor-pointer">저장 완료</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function switchFormTab(n) {
+      [1, 2, 3, 4].forEach(i => {
+        document.getElementById(`fsec-${i}`)?.classList.toggle('hidden', i !== n);
+        const btn = document.getElementById(`ftab-${i}`);
+        if (btn) btn.className = `px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer ${i === n ? 'bg-[#0F2557] text-white' : 'bg-slate-100 text-slate-600'}`;
+      });
+    }
+
+    function applyFeePreset(val) {
+      if (!val) return;
+      const parts = val.split('|');
+      const cInp = document.getElementById('inp-courseLabel');
+      const tInp = document.getElementById('inp-tuition');
+      if (cInp) cInp.value = parts[0];
+      if (tInp) tInp.value = parts[1];
+    }
+
+    function saveStudentForm(e, editId) {
+      e.preventDefault();
+      const f = e.target;
+      const getChecked = name => Array.from(f.querySelectorAll(`input[name="${name}"]:checked`)).map(el => el.value);
+      const data = {
+        clientNo: f.clientNo.value.trim(),
+        consultDate: f.consultDate.value,
+        startDate: f.startDate.value,
+        billingDay: Math.max(1, Math.min(31, Number(f.billingDay.value) || 5)),
+        name: f.name.value.trim(),
+        school: f.school.value.trim(),
+        schoolLevel: f.schoolLevel.value,
+        grade: f.grade.value.trim(),
+        track: f.track.value,
+        status: f.status.value,
+        phone: f.phone.value.trim(),
+        parentName: f.parentName.value.trim(),
+        parentRel: f.parentRel.value.trim(),
+        parentPhone: f.parentPhone.value.trim(),
+        parent2Name: f.parent2Name.value.trim(),
+        parent2Rel: f.parent2Rel.value.trim(),
+        parent2Phone: f.parent2Phone.value.trim(),
+        address: f.address.value.trim(),
+        courseLabel: f.courseLabel.value.trim(),
+        tuition: Number(f.tuition.value) || 0,
+        wishMath: getChecked('wishMath'),
+        wishScience: getChecked('wishScience'),
+        purposes: getChecked('purposes'),
+        prevMethods: getChecked('prevMethods'),
+        prevAcademy: f.prevAcademy.value.trim(),
+        mathProgress: f.mathProgress.value.trim(),
+        sciProgress: f.sciProgress.value.trim(),
+        recentMathScore: f.recentMathScore.value.trim(),
+        recentMathMock: f.recentMathMock.value.trim(),
+        recentSciScore: f.recentSciScore.value.trim(),
+        recentSciMock: f.recentSciMock.value.trim(),
+        weaknesses: getChecked('weaknesses'),
+        weaknessDetail: f.weaknessDetail.value.trim(),
+        levelTestStatus: f.levelTestStatus.value,
+        levelTestMath: f.levelTestMath.value.trim(),
+        levelTestSci: f.levelTestSci.value.trim(),
+        directorDiag: f.directorDiag.value.trim(),
+        recClass: f.recClass.value.trim(),
+        recDays: f.recDays.value.trim(),
+        regConclusion: f.regConclusion.value,
+        parentReq: f.parentReq.value.trim(),
+        extraNote: f.extraNote.value.trim(),
+        agreedGuide: f.agreedGuide.value.trim()
+      };
+
+      if (editId) {
+        const idx = state.students.findIndex(s => s.id === editId);
+        if (idx >= 0) {
+          const prev = state.students[idx];
+          const updated = { ...prev, ...data };
+          if (data.status === '퇴원' && !updated.alumni) {
+            updated.alumni = { leaveDate: getTodayStr(), reason: '', potential: '중', nextContactDate: getTodayStr(), logs: [] };
+          }
+          state.students[idx] = updated;
+        }
+      } else {
+        state.students.unshift({
+          id: 'STU-' + Date.now().toString().slice(-5),
+          paidMonths: {}, classIds: [], vacClassIds: [], scores: [], consultations: [], history: [],
+          care: { adapt: '우수', hw: 'A(90%↑)', att: '매우 성실', comp: '우수', goalSchool: '', goalMajor: '', weakPoint: '' },
+          ...data,
+          alumni: data.status === '퇴원' ? { leaveDate: getTodayStr(), reason: '', potential: '중', nextContactDate: getTodayStr(), logs: [] } : undefined
+        });
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(`${data.name} 학생 정보가 저장되었습니다.`);
+    }
+
+    // 학생 상세 & 공식 양식 출력 모달
+    function openStudentDetail(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      const care = st.care || {};
+
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl my-auto max-h-[90vh] overflow-y-auto space-y-4">
+          <div class="flex items-start justify-between pb-3 border-b border-slate-200">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-lg font-black text-[#0F2557]">${esc(st.name)}</h3>
+                <span class="px-2 py-0.5 rounded-full bg-sky-100 text-[#0284C7] text-xs font-bold">${esc(st.school)} ${esc(st.grade)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${esc(st.status)}</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-3">
+                <span>학생폰: <a href="tel:${esc(st.phone)}" class="text-[#0F2557] font-bold underline">${esc(st.phone || '-')}</a></span>
+                <span>학부모(${esc(st.parentRel || '')}): <a href="tel:${esc(st.parentPhone)}" class="text-emerald-700 font-bold underline">${esc(st.parentPhone)}</a></span>
+                <span>수업시작: ${esc(st.startDate || '-')} | 납부일: 매월 ${st.billingDay || 5}일</span>
+              </div>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-800 text-lg font-bold cursor-pointer">✕</button>
+          </div>
+
+          <!-- 공식 양식 A4 출력 -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-black text-[#0F2557]">공식 양식 A4 출력:</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="printConsultForm01('${st.id}')" class="px-3 py-1.5 bg-[#0F2557] text-white text-xs font-black rounded-lg cursor-pointer">상담 일지(양식01)</button>
+              <button onclick="printSimpleDoc('${st.id}','수강신청서')" class="px-2.5 py-1.5 bg-white border border-slate-300 text-xs font-bold rounded-lg cursor-pointer">수강신청서</button>
+              <button onclick="printSimpleDoc('${st.id}','재원증명서')" class="px-2.5 py-1.5 bg-white border border-slate-300 text-xs font-bold rounded-lg cursor-pointer">재원증명서</button>
+              <button onclick="printSimpleDoc('${st.id}','휴원신청서')" class="px-2.5 py-1.5 bg-white border border-slate-300 text-xs font-bold rounded-lg cursor-pointer">휴원신청서</button>
+            </div>
+          </div>
+
+          <!-- 등록 후 종합 관리 (양식01 2페이지) -->
+          <div class="p-3.5 rounded-xl border border-slate-200 space-y-2 text-xs">
+            <div class="font-black text-[#0F2557]">등록 후 종합 관리 (진학 목표 · 학습 성취)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div><label class="text-slate-400">초기 적응도</label><select id="care-adapt" class="w-full px-2 py-1.5 border rounded-lg mt-0.5"><option ${care.adapt==='우수'?'selected':''}>우수</option><option ${care.adapt==='보통'?'selected':''}>보통</option><option ${care.adapt==='집중 관리 필요'?'selected':''}>집중 관리 필요</option></select></div>
+              <div><label class="text-slate-400">과제 성취도</label><select id="care-hw" class="w-full px-2 py-1.5 border rounded-lg mt-0.5"><option ${care.hw==='A(90%↑)'?'selected':''}>A(90%↑)</option><option ${care.hw==='B(70%↑)'?'selected':''}>B(70%↑)</option><option ${care.hw==='C(미흡)'?'selected':''}>C(미흡)</option></select></div>
+              <div><label class="text-slate-400">출결·태도</label><select id="care-att" class="w-full px-2 py-1.5 border rounded-lg mt-0.5"><option ${care.att==='매우 성실'?'selected':''}>매우 성실</option><option ${care.att==='보통'?'selected':''}>보통</option><option ${care.att==='지각·결석 잦음'?'selected':''}>지각·결석 잦음</option></select></div>
+              <div><label class="text-slate-400">이해력 수준</label><select id="care-comp" class="w-full px-2 py-1.5 border rounded-lg mt-0.5"><option ${care.comp==='매우 우수'?'selected':''}>매우 우수</option><option ${care.comp==='우수'?'selected':''}>우수</option><option ${care.comp==='보통'?'selected':''}>보통</option><option ${care.comp==='낮음'?'selected':''}>낮음</option></select></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="care-school" value="${esc(care.goalSchool || '')}" placeholder="목표 고교/대학" class="px-2.5 py-1.5 border rounded-lg" />
+              <input id="care-major" value="${esc(care.goalMajor || '')}" placeholder="목표 학과(계열)" class="px-2.5 py-1.5 border rounded-lg" />
+              <div class="flex gap-1">
+                <input id="care-weak" value="${esc(care.weakPoint || '')}" placeholder="필수 보완점" class="flex-1 px-2.5 py-1.5 border rounded-lg" />
+                <button onclick="saveStudentCare('${st.id}')" class="px-3 py-1.5 bg-[#0F2557] text-white font-bold rounded-lg cursor-pointer">저장</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 성적 & 상담 기록 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="p-3.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="font-black text-[#0F2557]">성적 관리 (내신/모의고사)</div>
+              <form onsubmit="addStudentScore(event,'${st.id}')" class="flex gap-1">
+                <input id="sc-label" placeholder="평가명" class="flex-1 px-2 py-1.5 border rounded-lg" required />
+                <input id="sc-math" type="number" placeholder="수학" class="w-16 px-2 py-1.5 border rounded-lg" />
+                <input id="sc-sci" type="number" placeholder="과학" class="w-16 px-2 py-1.5 border rounded-lg" />
+                <button class="px-2.5 py-1.5 bg-[#29ABE2] text-white font-bold rounded-lg cursor-pointer">추가</button>
+              </form>
+              <div class="space-y-1 max-h-36 overflow-y-auto">
+                ${(st.scores || []).map(sc => `<div class="flex justify-between p-1.5 bg-slate-50 rounded"><strong>${esc(sc.label)}</strong><span>수학 ${sc.math}점 / 과학 ${sc.science}점</span></div>`).join('') || '<p class="text-slate-400">성적 기록 없음</p>'}
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="font-black text-[#0F2557]">정기 상담 · 사후 조치 기록</div>
+              <form onsubmit="addStudentConsult(event,'${st.id}')" class="flex gap-1">
+                <input id="cs-text" placeholder="상담 내용 기록..." class="flex-1 px-2 py-1.5 border rounded-lg" required />
+                <button class="px-2.5 py-1.5 bg-[#0F2557] text-white font-bold rounded-lg cursor-pointer">저장</button>
+              </form>
+              <div class="space-y-1 max-h-36 overflow-y-auto">
+                ${(st.consultations || []).map(c => `<div class="p-1.5 bg-slate-50 rounded"><strong class="text-[#0F2557]">[${esc(c.date)}]</strong> ${esc(c.summary)}</div>`).join('') || '<p class="text-slate-400">상담 기록 없음</p>'}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-between pt-2 border-t border-slate-100">
+            <button onclick="openStudentFormModal('${st.id}')" class="px-3.5 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl cursor-pointer">전체 항목 수정</button>
+            <button onclick="closeModal()" class="px-4 py-2 bg-[#0F2557] text-white text-xs font-black rounded-xl cursor-pointer">닫기</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveStudentCare(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      st.care = {
+        adapt: document.getElementById('care-adapt').value,
+        hw: document.getElementById('care-hw').value,
+        att: document.getElementById('care-att').value,
+        comp: document.getElementById('care-comp').value,
+        goalSchool: document.getElementById('care-school').value.trim(),
+        goalMajor: document.getElementById('care-major').value.trim(),
+        weakPoint: document.getElementById('care-weak').value.trim()
+      };
+      saveState();
+      showToast('종합 관리 정보가 저장되었습니다.');
+    }
+
+    function addStudentScore(e, studentId) {
+      e.preventDefault();
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      st.scores.push({
+        label: document.getElementById('sc-label').value.trim(),
+        math: Number(document.getElementById('sc-math').value) || 0,
+        science: Number(document.getElementById('sc-sci').value) || 0
+      });
+      saveState();
+      openStudentDetail(studentId);
+    }
+
+    function addStudentConsult(e, studentId) {
+      e.preventDefault();
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      st.consultations.unshift({ date: getTodayStr(), target: '학부모', summary: document.getElementById('cs-text').value.trim() });
+      saveState();
+      openStudentDetail(studentId);
+    }
+
+    function printConsultForm01(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      const html = `
+        <div style="font-size:11px; line-height:1.5; color:#111;">
+          <h2 style="text-align:center; font-size:18px; font-weight:900; border-bottom:2px solid #0F2557; padding-bottom:8px; margin-bottom:12px;">카이스트 수학·과학 전문학원 상담 일지</h2>
+          <div style="font-weight:900; margin:8px 0 4px;">1. 학생 및 학부모 기본 정보</div>
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;" border="1">
+            <tr>
+              <th style="background:#F1F5F9; padding:5px; width:16%;">고객번호</th><td style="padding:5px; width:18%;">${esc(st.clientNo)}</td>
+              <th style="background:#F1F5F9; padding:5px; width:16%;">상담일시</th><td style="padding:5px; width:18%;">${esc(st.consultDate)}</td>
+              <th style="background:#F1F5F9; padding:5px; width:16%;">교습비(납부일)</th><td style="padding:5px;">${Number(st.tuition).toLocaleString()}원 (매월 ${st.billingDay}일)</td>
+            </tr>
+            <tr>
+              <th style="background:#F1F5F9; padding:5px;">학생 성명</th><td style="padding:5px; font-weight:700;">${esc(st.name)}</td>
+              <th style="background:#F1F5F9; padding:5px;">학교/학년</th><td style="padding:5px;">${esc(st.school)} ${esc(st.schoolLevel)} ${esc(st.grade)} (${esc(st.track)})</td>
+              <th style="background:#F1F5F9; padding:5px;">수업시작일</th><td style="padding:5px;">${esc(st.startDate)}</td>
+            </tr>
+            <tr>
+              <th style="background:#F1F5F9; padding:5px;">학생 연락처</th><td style="padding:5px;">${esc(st.phone)}</td>
+              <th style="background:#F1F5F9; padding:5px;">학부모 연락처</th><td colspan="3" style="padding:5px;">${esc(st.parentPhone)} (${esc(st.parentName)}/${esc(st.parentRel)}) ${st.parent2Phone ? ' / ' + esc(st.parent2Phone) + ' (' + esc(st.parent2Name) + ')' : ''}</td>
+            </tr>
+            <tr><th style="background:#F1F5F9; padding:5px;">거주지</th><td colspan="5" style="padding:5px;">${esc(st.address)}</td></tr>
+          </table>
+
+          <div style="font-weight:900; margin:8px 0 4px;">2. 희망 수강 과목 및 이전 학습 현황</div>
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;" border="1">
+            <tr><th style="background:#F1F5F9; padding:5px; width:20%;">희망 수강 과목</th><td style="padding:5px;">[수학] ${esc((st.wishMath||[]).join(', '))} / [과학] ${esc((st.wishScience||[]).join(', '))}</td></tr>
+            <tr><th style="background:#F1F5F9; padding:5px;">수강 목적</th><td style="padding:5px;">${esc((st.purposes||[]).join(', '))}</td></tr>
+            <tr><th style="background:#F1F5F9; padding:5px;">이전 학습 및 진도</th><td style="padding:5px;">${esc((st.prevMethods||[]).join(', '))} (${esc(st.prevAcademy)}) | 수학: ${esc(st.mathProgress)} / 과학: ${esc(st.sciProgress)}</td></tr>
+            <tr><th style="background:#F1F5F9; padding:5px;">최근 성적 및 취약점</th><td style="padding:5px;">수학 ${esc(st.recentMathScore)} / 과학 ${esc(st.recentSciScore)} | 취약점: ${esc((st.weaknesses||[]).join(', '))} ${esc(st.weaknessDetail)}</td></tr>
+          </table>
+
+          <div style="font-weight:900; margin:8px 0 4px;">3. 학원 종합 진단 및 반 배정</div>
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;" border="1">
+            <tr><th style="background:#F1F5F9; padding:5px; width:20%;">레벨테스트</th><td style="padding:5px;">${esc(st.levelTestStatus)} (수학: ${esc(st.levelTestMath)}점 / 과학: ${esc(st.levelTestSci)}점)</td></tr>
+            <tr><th style="background:#F1F5F9; padding:5px;">원장 진단</th><td style="padding:5px;">${esc(st.directorDiag)}</td></tr>
+            <tr><th style="background:#F1F5F9; padding:5px;">반 배정 / 등록결론</th><td style="padding:5px;">${esc(st.recClass)} (${esc(st.recDays)}) | ${esc(st.regConclusion)}</td></tr>
+            <tr><th style="background:#F1F5F9; padding:5px;">합의한 지도사항</th><td style="padding:5px;">${esc(st.parentReq)} / ${esc(st.agreedGuide)}</td></tr>
+          </table>
+
+          <div style="margin-top:20px; text-align:center; font-size:10px; color:#555; border-top:1px solid #cbd5e1; padding-top:8px;">
+            같이[: 가치] 토탈 솔루션 · ${esc(state.academy.name)} / ${esc(state.academy.phone)}, ${esc(state.academy.directorPhone)} (${esc(state.academy.website)})
+          </div>
+        </div>
+      `;
+      runPrint(html);
+    }
+
+    function printSimpleDoc(studentId, docTitle) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      const html = `
+        <div style="border:2px solid #0F2557; padding:24px; border-radius:10px;">
+          <h2 style="text-align:center; font-size:22px; font-weight:900; color:#0F2557; letter-spacing:4px; margin-bottom:20px;">${esc(docTitle)}</h2>
+          <table style="width:100%; border-collapse:collapse; font-size:13px;" border="1">
+            <tr><th style="background:#F1F5F9; padding:10px; width:22%;">학생 성명</th><td style="padding:10px; font-weight:700;">${esc(st.name)}</td><th style="background:#F1F5F9; padding:10px; width:22%;">학교 / 학년</th><td style="padding:10px;">${esc(st.school)} ${esc(st.grade)}</td></tr>
+            <tr><th style="background:#F1F5F9; padding:10px;">학부모 연락처</th><td style="padding:10px;">${esc(st.parentName)} (${esc(st.parentPhone)})</td><th style="background:#F1F5F9; padding:10px;">수업 시작일</th><td style="padding:10px;">${esc(st.startDate || '-')}</td></tr>
+            <tr><th style="background:#F1F5F9; padding:10px;">수강 과정</th><td colspan="3" style="padding:10px;">${esc(st.courseLabel)} (월 ${Number(st.tuition).toLocaleString()}원 / 매월 ${st.billingDay}일 납부)</td></tr>
+          </table>
+          <p style="text-align:center; margin:36px 0; font-size:14px;">위 학생에 대하여 본원의 ${esc(docTitle)} 내용을 확인합니다.</p>
+          <div style="text-align:center; margin-top:40px;">
+            <div style="font-size:13px; margin-bottom:10px;">${getTodayStr()}</div>
+            <div style="font-size:18px; font-weight:900; color:#0F2557;">${esc(state.academy.name)} 원장 (직인)</div>
+            <div style="font-size:11px; color:#555; margin-top:6px;">☎ ${esc(state.academy.phone)} / ${esc(state.academy.directorPhone)} | ${esc(state.academy.website)}</div>
+          </div>
+        </div>
+      `;
+      runPrint(html);
+    }
+
+    // =========================================================================
+    // 6. [탭 3] 주간 반편성표 (7열 그리드 복원) & 반별 교재 통합 현황판
+    // =========================================================================
+    function renderTimetable() {
+      const days = ['월', '화', '수', '목', '금', '토', '일'];
+      const activeClasses = getActiveClasses();
+      const classField = getStudentClassField();
+      const activeStudents = state.students.filter(s => s.status === '재원');
+
+      return `
+        <div class="space-y-6">
+          <!-- 상단 타이틀 & 버튼 바 -->
+          <div class="card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-black text-[#0F2557]">주간 반편성표 (동시간대 중복 개설 허용) ${state.termMode === 'vacation' ? '<span class="text-[#29ABE2] text-sm ml-1">[방학중 특강]</span>' : ''}</h2>
+              <p class="text-xs text-slate-500 mt-0.5">같은 요일·같은 시간대에 여러 반을 자유롭게 운영하고 학생을 배정할 수 있습니다.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${state.termMode === 'vacation' ? `<button onclick="copySemesterToVacation()" class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-[#0284C7] text-xs font-black cursor-pointer">학기중에서 불러오기</button>` : ''}
+              <button onclick="openClassModal()" class="px-4 py-2 rounded-xl bg-[#0F2557] hover:bg-[#19387d] text-white text-xs font-black cursor-pointer">+ 새 반 개설</button>
+              <button onclick="printTimetable()" class="px-4 py-2 rounded-xl bg-[#1E293B] hover:bg-slate-800 text-white text-xs font-black cursor-pointer">A4 반편성표 인쇄</button>
+            </div>
+          </div>
+
+          <!-- 7열 요일별 세로 컬럼 그리드 (원래 디자인 복원) -->
+          <div class="overflow-x-auto pb-2">
+            <div class="grid grid-cols-7 gap-3 min-w-[1050px]">
+              ${days.map(day => {
+                const isWeekend = day === '토' || day === '일';
+                const dayClasses = activeClasses
+                  .filter(c => Array.isArray(c.days) && c.days.includes(day))
+                  .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+                return `
+                  <div class="rounded-2xl bg-white border ${isWeekend ? 'border-[#29ABE2]' : 'border-slate-200'} overflow-hidden flex flex-col shadow-xs">
+                    <div class="py-2.5 text-center text-xs font-black text-white ${isWeekend ? 'bg-[#29ABE2]' : 'bg-[#0F2557]'}">
+                      ${day}요일 (${dayClasses.length})
+                    </div>
+                    <div class="p-2.5 space-y-2.5 flex-1 bg-slate-50/40">
+                      ${dayClasses.length === 0 ? `<div class="text-[11px] text-slate-300 text-center py-6">수업 없음</div>` : dayClasses.map(cls => {
+                        const enrolled = activeStudents.filter(s => (s[classField] || []).includes(cls.id));
+                        const isMath = cls.subject === '수학';
+                        return `
+                          <div class="bg-white rounded-xl border border-slate-200 border-l-4 ${isMath ? 'border-l-[#0F2557]' : 'border-l-[#29ABE2]'} p-2.5 shadow-xs space-y-1.5">
+                            <div class="flex items-start justify-between gap-1">
+                              <span class="text-xs font-black text-[#0F2557]">${esc(cls.time)}</span>
+                              <button onclick="openClassModal('${cls.id}')" title="반 수정/삭제" class="text-slate-400 hover:text-[#0F2557] text-xs cursor-pointer">✎</button>
+                            </div>
+                            <div class="text-xs font-extrabold text-slate-800 leading-snug">${esc(cls.name)}</div>
+                            <div class="flex flex-wrap gap-1 pt-1">
+                              ${enrolled.map(st => `
+                                <span onclick="unassignStudent('${cls.id}','${st.id}')" title="클릭하여 배정 해제" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 hover:text-[#C1272D] text-[11px] font-bold text-slate-700 cursor-pointer">${esc(st.name)}</span>
+                              `).join('')}
+                              <button onclick="openAssignModal('${cls.id}')" class="px-2 py-0.5 rounded-md border border-sky-300 bg-sky-50 text-[#0284C7] text-[11px] font-black hover:bg-sky-100 cursor-pointer">+배정(${enrolled.length}/${cls.capacity})</button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 반별 교재 현황 통합 뷰 -->
+          <div class="card overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-black text-[#0F2557]">반별 주교재 · 부교재 · 문제집 통합 현황</h3>
+                <p class="text-xs text-slate-500">모든 반의 사용 교재와 현재 진도를 한눈에 확인하고 즉시 수정할 수 있습니다.</p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="copyAllTextbooks()" class="px-3 py-1.5 rounded-xl bg-[#FEE500] text-[#191919] text-xs font-black cursor-pointer">교재 안내문 복사</button>
+                <button onclick="printTextbooks()" class="px-3 py-1.5 rounded-xl bg-[#0F2557] text-white text-xs font-black cursor-pointer">교재 현황 A4 인쇄</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th class="p-3">반 명칭</th>
+                    <th class="p-3">주교재</th>
+                    <th class="p-3">부교재</th>
+                    <th class="p-3">문제집(워크북)</th>
+                    <th class="p-3">현재 단원 진도</th>
+                    <th class="p-3 text-right">관리</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${activeClasses.map(cls => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="p-3 font-black text-[#0F2557]">${esc(cls.name)} <div class="text-[10px] font-normal text-slate-400">${cls.days.join('·')} ${esc(cls.time)}</div></td>
+                      <td class="p-3 font-semibold">${esc(cls.mainBook || '-')}</td>
+                      <td class="p-3 text-slate-600">${esc(cls.subBook || '-')}</td>
+                      <td class="p-3 text-slate-600">${esc(cls.workbook || '-')}</td>
+                      <td class="p-3 font-bold text-[#0284C7]">${esc(cls.progress || '-')}</td>
+                      <td class="p-3 text-right"><button onclick="openClassModal('${cls.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">수정</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openClassModal(editId) {
+      const list = getActiveClasses();
+      const cls = editId ? list.find(c => c.id === editId) : { id: '', name: '', subject: '수학', days: ['월', '수', '금'], time: '17:00~18:30', capacity: 4, mainBook: '', subBook: '', workbook: '', progress: '' };
+      const allDays = ['월', '화', '수', '목', '금', '토', '일'];
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl my-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-black text-[#0F2557]">${editId ? '반 정보 · 교재 수정' : '새 반 개설'}</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-800 cursor-pointer">✕</button>
+          </div>
+          <form onsubmit="saveClassModal(event,'${esc(cls.id)}')" class="mt-4 space-y-3 text-xs">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2"><label class="font-bold text-slate-500">반 명칭 *</label><input required name="name" value="${esc(cls.name)}" class="w-full px-3 py-2 border rounded-xl mt-1 font-bold" /></div>
+              <div><label class="font-bold text-slate-500">과목</label><select name="subject" class="w-full px-3 py-2 border rounded-xl mt-1 font-bold"><option ${cls.subject==='수학'?'selected':''}>수학</option><option ${cls.subject==='과학'?'selected':''}>과학</option></select></div>
+            </div>
+            <div>
+              <label class="font-bold text-slate-500 block mb-1">수업 요일 (중복 선택)</label>
+              <div class="flex flex-wrap gap-1.5">${allDays.map(d => `<label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-slate-50 cursor-pointer"><input type="checkbox" name="days" value="${d}" ${cls.days.includes(d)?'checked':''} /><span>${d}</span></label>`).join('')}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="font-bold text-slate-500">수업 시간 *</label><input required name="time" value="${esc(cls.time)}" placeholder="17:00~18:30" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+              <div><label class="font-bold text-slate-500">정원 (명)</label><input type="number" min="1" max="10" name="capacity" value="${cls.capacity}" class="w-full px-3 py-2 border rounded-xl mt-1 font-bold" /></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div><label class="font-bold text-slate-500">주교재</label><input name="mainBook" value="${esc(cls.mainBook || '')}" class="w-full px-2.5 py-2 border rounded-xl mt-1" /></div>
+              <div><label class="font-bold text-slate-500">부교재</label><input name="subBook" value="${esc(cls.subBook || '')}" class="w-full px-2.5 py-2 border rounded-xl mt-1" /></div>
+              <div><label class="font-bold text-slate-500">문제집(워크북)</label><input name="workbook" value="${esc(cls.workbook || '')}" class="w-full px-2.5 py-2 border rounded-xl mt-1" /></div>
+            </div>
+            <div><label class="font-bold text-slate-500">현재 단원 진도</label><input name="progress" value="${esc(cls.progress || '')}" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+            <div class="pt-3 flex items-center justify-between border-t border-slate-100">
+              ${editId ? `<button type="button" onclick="deleteClass('${cls.id}')" class="px-3 py-2 bg-rose-50 text-[#C1272D] font-bold rounded-xl cursor-pointer">반 삭제</button>` : '<span></span>'}
+              <div class="flex gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 font-bold rounded-xl cursor-pointer">취소</button>
+                <button type="submit" class="px-5 py-2 bg-[#0F2557] text-white font-black rounded-xl cursor-pointer">저장</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function saveClassModal(e, editId) {
+      e.preventDefault();
+      const f = e.target;
+      const days = Array.from(f.querySelectorAll('input[name="days"]:checked')).map(x => x.value);
+      if (!days.length) { showToast('최소 1개 요일을 선택해 주세요.'); return; }
+      const item = {
+        id: editId || (state.termMode === 'vacation' ? 'VCLS-' : 'CLS-') + Date.now().toString().slice(-4),
+        name: f.name.value.trim(),
+        subject: f.subject.value,
+        days,
+        time: f.time.value.trim(),
+        capacity: Number(f.capacity.value) || 4,
+        mainBook: f.mainBook.value.trim(),
+        subBook: f.subBook.value.trim(),
+        workbook: f.workbook.value.trim(),
+        progress: f.progress.value.trim()
+      };
+      const arr = getActiveClasses();
+      if (editId) {
+        const idx = arr.findIndex(c => c.id === editId);
+        if (idx >= 0) arr[idx] = item;
+      } else {
+        arr.push(item);
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast('반 정보가 저장되었습니다.');
+    }
+
+    function deleteClass(clsId) {
+      if (state.termMode === 'vacation') state.vacationClasses = state.vacationClasses.filter(c => c.id !== clsId);
+      else state.classes = state.classes.filter(c => c.id !== clsId);
+      saveState();
+      closeModal();
+      render();
+      showToast('반이 삭제되었습니다.');
+    }
+
+    function openAssignModal(clsId) {
+      const cls = getActiveClasses().find(c => c.id === clsId);
+      if (!cls) return;
+      const field = getStudentClassField();
+      const candidates = state.students.filter(s => s.status === '재원' && !(s[field] || []).includes(clsId));
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl my-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-sm font-black text-[#0F2557]">[${esc(cls.name)}] 학생 배정</h3>
+            <button onclick="closeModal()" class="text-slate-400 cursor-pointer">✕</button>
+          </div>
+          <div class="mt-3 max-h-64 overflow-y-auto divide-y divide-slate-100">
+            ${candidates.length === 0 ? '<p class="text-xs text-slate-400 py-6 text-center">추가 배정할 재원생이 없습니다.</p>' : candidates.map(st => `
+              <button onclick="assignStudent('${clsId}','${st.id}')" class="w-full py-2.5 px-3 text-left hover:bg-slate-50 flex items-center justify-between cursor-pointer">
+                <div><div class="text-xs font-black text-[#0F2557]">${esc(st.name)}</div><div class="text-[11px] text-slate-400">${esc(st.school)} ${esc(st.grade)}</div></div>
+                <span class="text-xs font-black text-[#29ABE2]">+ 배정</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function assignStudent(clsId, studentId) {
+      const cls = getActiveClasses().find(c => c.id === clsId);
+      const field = getStudentClassField();
+      const enrolled = state.students.filter(s => s.status === '재원' && (s[field] || []).includes(clsId));
+      if (enrolled.length >= cls.capacity) {
+        showToast(`정원(${cls.capacity}명)이 가득 찼습니다.`);
+        return;
+      }
+      const st = state.students.find(s => s.id === studentId);
+      if (st) {
+        if (!st[field]) st[field] = [];
+        st[field].push(clsId);
+        saveState();
+        closeModal();
+        render();
+        showToast(`${st.name} 학생이 배정되었습니다.`);
+      }
+    }
+
+    function unassignStudent(clsId, studentId) {
+      const field = getStudentClassField();
+      const st = state.students.find(s => s.id === studentId);
+      if (st && st[field]) {
+        st[field] = st[field].filter(id => id !== clsId);
+        saveState();
+        render();
+        showToast(`${st.name} 학생 배정이 해제되었습니다.`);
+      }
+    }
+
+    function copySemesterToVacation() {
+      state.vacationClasses = state.classes.map(c => ({ ...c, id: 'V' + c.id, name: '[방학] ' + c.name }));
+      saveState();
+      render();
+      showToast('학기중 시간표를 방학중 시간표로 복사했습니다.');
+    }
+
+    function copyAllTextbooks() {
+      const lines = getActiveClasses().map(c => `• ${c.name}: 주교재(${c.mainBook || '-'}) / 부교재(${c.subBook || '-'}) / 문제집(${c.workbook || '-'})`);
+      copyText(`[${state.academy.name} 반별 사용 교재 안내]\n${lines.join('\n')}\n문의: ${state.academy.phone}`, '반별 교재 안내문이 복사되었습니다.');
+    }
+
+    function printTimetable() {
+      const days = ['월', '화', '수', '목', '금', '토', '일'];
+      const activeClasses = getActiveClasses();
+      const field = getStudentClassField();
+      const activeStudents = state.students.filter(s => s.status === '재원');
+      runPrint(`
+        <div>
+          <h2 style="text-align:center; font-size:18px; font-weight:900; color:#0F2557; margin-bottom:12px;">${esc(state.academy.name)} 주간 반편성표 (${state.termMode === 'vacation' ? '방학중 특강' : '학기중 정규'})</h2>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;" border="1">
+            <thead><tr>${days.map(d => `<th style="background:${(d==='토'||d==='일')?'#29ABE2':'#0F2557'}; color:#fff; padding:6px;">${d}요일</th>`).join('')}</tr></thead>
+            <tbody><tr>${days.map(d => {
+              const list = activeClasses
+                .filter(c => Array.isArray(c.days) && c.days.includes(d))
+                .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+              return `<td style="vertical-align:top; padding:6px; width:14.2%;">${list.map(c => {
+                const names = activeStudents.filter(s => (s[field]||[]).includes(c.id)).map(s => s.name).join(', ');
+                return `<div style="border:1px solid #cbd5e1; border-left:3px solid ${c.subject==='수학'?'#0F2557':'#29ABE2'}; padding:4px; margin-bottom:6px;"><strong>${esc(c.time)}</strong><br/>${esc(c.name)}<br/><span style="color:#475569;">${esc(names || '배정없음')}</span></div>`;
+              }).join('')}</td>`;
+            }).join('')}</tr></tbody>
+          </table>
+        </div>
+      `);
+    }
+
+    function printTextbooks() {
+      runPrint(`
+        <div>
+          <h2 style="text-align:center; font-size:18px; font-weight:900; color:#0F2557; margin-bottom:12px;">${esc(state.academy.name)} 반별 교재 현황표</h2>
+          <table style="width:100%; border-collapse:collapse; font-size:12px;" border="1">
+            <thead><tr style="background:#F1F5F9;"><th style="padding:6px;">반 명칭</th><th style="padding:6px;">주교재</th><th style="padding:6px;">부교재</th><th style="padding:6px;">문제집</th><th style="padding:6px;">현재 진도</th></tr></thead>
+            <tbody>${getActiveClasses().map(c => `<tr><td style="padding:6px; font-weight:700;">${esc(c.name)}</td><td style="padding:6px;">${esc(c.mainBook)}</td><td style="padding:6px;">${esc(c.subBook)}</td><td style="padding:6px;">${esc(c.workbook)}</td><td style="padding:6px;">${esc(c.progress)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 7. [탭 4] 교습비 · 계좌 · 반환규정
+    // =========================================================================
+    function calcRefundInfo() {
+      const total = Math.max(1, Number(ui.refundTotal) || 1);
+      const passed = Math.max(0, Number(ui.refundPassed) || 0);
+      const fee = Math.max(0, Number(ui.refundFee) || 0);
+      const ratio = passed === 0 ? 1 : (passed / total) < (1 / 3) ? (2 / 3) : (passed / total) < 0.5 ? 0.5 : 0;
+      const refundAmt = Math.floor((fee * ratio) / 100) * 100;
+      const ratioLabel = ratio === 1 ? '전액 반환 (교습 시작 전)' : ratio === 2 / 3 ? '2/3 반환 (총교습시간 1/3 경과 전)' : ratio === 0.5 ? '1/2 반환 (총교습시간 1/2 경과 전)' : '반환하지 아니함 (1/2 경과 후)';
+      return { refundAmt, ratioLabel };
+    }
+
+    function renderTuition() {
+      const { refundAmt, ratioLabel } = calcRefundInfo();
+      return `
+        <div class="space-y-6">
+          <!-- 1. 수납통장 계좌 관리 -->
+          <div class="card p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-black text-[#0F2557]">학원 수납통장 계좌 관리</h2>
+              <button onclick="openAccountModal()" class="px-3.5 py-1.5 rounded-xl bg-[#0F2557] text-white text-xs font-black cursor-pointer">+ 계좌 추가</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${state.accounts.map(a => `
+                <div class="p-4 rounded-xl border ${a.primary ? 'border-[#0F2557] bg-sky-50/40' : 'border-slate-200 bg-slate-50/40'} flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <strong class="text-sm text-[#0F2557]">${esc(a.bank)} ${esc(a.number)}</strong>
+                      ${a.primary ? '<span class="px-2 py-0.5 rounded-full bg-[#0F2557] text-white text-[10px] font-black">대표</span>' : ''}
+                    </div>
+                    <div class="text-slate-500 mt-0.5">예금주: ${esc(a.holder)} ${a.memo ? '· ' + esc(a.memo) : ''}</div>
+                  </div>
+                  <div class="flex gap-1.5">
+                    ${!a.primary ? `<button onclick="setPrimaryAccount('${a.id}')" class="px-2.5 py-1 bg-white border rounded-lg font-bold cursor-pointer">대표지정</button>` : ''}
+                    <button onclick="copyAccount('${esc(a.id)}')" class="px-2.5 py-1 bg-[#0F2557] text-white rounded-lg font-bold cursor-pointer">복사</button>
+                    ${state.accounts.length > 1 ? `<button onclick="deleteAccount('${a.id}')" class="px-2 py-1 bg-rose-50 text-[#C1272D] rounded-lg font-bold cursor-pointer">삭제</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 2. 수강 내용별 교습비 현황표 -->
+          <div class="card overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+              <h2 class="text-base font-black text-[#0F2557]">수강 내용별 교습비 현황표</h2>
+              <button onclick="openFeeModal()" class="px-3 py-1.5 bg-[#29ABE2] text-white text-xs font-black rounded-xl cursor-pointer">+ 교습비 항목 추가</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-center border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="p-2.5">수강대상</th><th class="p-2.5">대상</th><th class="p-2.5">정원</th><th class="p-2.5">교습시간</th><th class="p-2.5">교습비</th><th class="p-2.5">비고/관리</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.officialFees.map(f => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-2.5 font-black text-[#0F2557]">${esc(f.course)}</td>
+                      <td class="p-2.5">${esc(f.target)}</td>
+                      <td class="p-2.5">${f.capacity}</td>
+                      <td class="p-2.5">${esc(f.time)}</td>
+                      <td class="p-2.5 font-black text-[#0F2557]">${Number(f.fee).toLocaleString()}원</td>
+                      <td class="p-2.5"><button onclick="openFeeModal('${f.id}')" class="px-2 py-1 bg-slate-100 rounded font-bold cursor-pointer">수정</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3. 법정 교습비 반환기준표 & 자동 계산기 -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+            <div class="xl:col-span-2 card p-5 overflow-x-auto">
+              <h3 class="text-base font-black text-[#0F2557] mb-3">교습비 반환기준 (학원법 시행령 제18조)</h3>
+              <table class="w-full border-collapse text-xs border border-slate-200">
+                <thead><tr class="bg-slate-100"><th class="p-2 border">구분</th><th class="p-2 border">반환사유 발생일</th><th class="p-2 border">반환금액</th></tr></thead>
+                <tbody>
+                  <tr><td class="p-2 border font-bold">제18조 제2항 제1·2호</td><td class="p-2 border">교습을 할 수 없거나 장소 제공 불가</td><td class="p-2 border">이미 납부한 교습비를 일할 계산한 금액</td></tr>
+                  <tr><td class="p-2 border font-bold" rowspan="4">제18조 제2항 제3호<br/>(교습기간 1개월 이내)</td><td class="p-2 border">교습 시작 전</td><td class="p-2 border font-bold text-emerald-700">이미 납부한 교습비등의 전액</td></tr>
+                  <tr><td class="p-2 border">총교습시간의 1/3 경과 전</td><td class="p-2 border">이미 납부한 교습비등의 2/3 해당액</td></tr>
+                  <tr><td class="p-2 border">총교습시간의 1/2 경과 전</td><td class="p-2 border">이미 납부한 교습비등의 1/2 해당액</td></tr>
+                  <tr><td class="p-2 border">총교습시간의 1/2 경과 후</td><td class="p-2 border font-bold text-[#C1272D]">반환하지 아니함</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card p-5 space-y-3 text-xs">
+              <h3 class="text-base font-black text-[#0F2557]">교습비 반환 자동 계산기</h3>
+              <div><label class="font-bold text-slate-500">납부 교습비 (원)</label><input type="number" value="${ui.refundFee}" oninput="ui.refundFee=Number(this.value)||0; updateRefundBox();" class="w-full px-3 py-2 rounded-xl border mt-1 font-bold" /></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="font-bold text-slate-500">월 총 수업횟수</label><input type="number" min="1" value="${ui.refundTotal}" oninput="ui.refundTotal=Math.max(1,Number(this.value)||1); updateRefundBox();" class="w-full px-3 py-2 rounded-xl border mt-1 font-bold" /></div>
+                <div><label class="font-bold text-slate-500">경과 수업횟수</label><input type="number" min="0" value="${ui.refundPassed}" oninput="ui.refundPassed=Math.max(0,Number(this.value)||0); updateRefundBox();" class="w-full px-3 py-2 rounded-xl border mt-1 font-bold" /></div>
+              </div>
+              <div id="refund-result-box" class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+                <div class="font-bold text-[#0284C7]">${ratioLabel}</div>
+                <div class="text-lg font-black text-[#0F2557]">반환 예정액: ${refundAmt.toLocaleString()}원</div>
+              </div>
+              <button onclick="copyRefundGuide()" class="w-full py-2.5 bg-[#0F2557] text-white font-black rounded-xl cursor-pointer">반환 안내문 복사</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateRefundBox() {
+      const box = document.getElementById('refund-result-box');
+      if (!box) return;
+      const { refundAmt, ratioLabel } = calcRefundInfo();
+      box.innerHTML = `<div class="font-bold text-[#0284C7]">${ratioLabel}</div><div class="text-lg font-black text-[#0F2557]">반환 예정액: ${refundAmt.toLocaleString()}원</div>`;
+    }
+
+    function copyRefundGuide() {
+      const { refundAmt, ratioLabel } = calcRefundInfo();
+      copyText(`[${state.academy.name}] 학원법 제18조 반환규정에 따라 납부액 ${Number(ui.refundFee).toLocaleString()}원 중 ${ratioLabel} 기준 반환액은 ${refundAmt.toLocaleString()}원입니다.`, '반환 안내문이 복사되었습니다.');
+    }
+
+    function openAccountModal() {
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl my-auto">
+          <h3 class="text-base font-black text-[#0F2557] mb-3">수납통장 계좌 추가</h3>
+          <form onsubmit="saveAccountModal(event)" class="space-y-3 text-xs">
+            <input required name="bank" placeholder="은행명 (예: 국민은행)" class="w-full px-3 py-2 border rounded-xl" />
+            <input required name="number" placeholder="계좌번호" class="w-full px-3 py-2 border rounded-xl" />
+            <input required name="holder" value="${esc(state.academy.name)}" placeholder="예금주" class="w-full px-3 py-2 border rounded-xl" />
+            <input name="memo" placeholder="용도 메모 (선택)" class="w-full px-3 py-2 border rounded-xl" />
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">취소</button>
+              <button type="submit" class="px-5 py-2 bg-[#0F2557] text-white rounded-xl font-black cursor-pointer">저장</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function saveAccountModal(e) {
+      e.preventDefault();
+      const f = e.target;
+      state.accounts.push({ id: 'ACC-' + Date.now(), bank: f.bank.value.trim(), number: f.number.value.trim(), holder: f.holder.value.trim(), memo: f.memo.value.trim(), primary: false });
+      saveState(); closeModal(); render(); showToast('계좌가 추가되었습니다.');
+    }
+
+    function setPrimaryAccount(accId) {
+      state.accounts.forEach(a => { a.primary = (a.id === accId); });
+      saveState(); render(); showToast('대표 수납계좌가 변경되었습니다.');
+    }
+
+    function deleteAccount(accId) {
+      state.accounts = state.accounts.filter(a => a.id !== accId);
+      if (state.accounts.length && !state.accounts.some(a => a.primary)) state.accounts[0].primary = true;
+      saveState(); render(); showToast('계좌가 삭제되었습니다.');
+    }
+
+    function openFeeModal(editId) {
+      const fItem = editId ? state.officialFees.find(x => x.id === editId) : { id: '', course: '', target: '', capacity: 5, time: '', fee: 0, note: '' };
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl my-auto">
+          <h3 class="text-base font-black text-[#0F2557] mb-3">${editId ? '교습비 항목 수정' : '교습비 항목 추가'}</h3>
+          <form onsubmit="saveFeeModal(event,'${esc(fItem.id)}')" class="space-y-3 text-xs">
+            <input required name="course" value="${esc(fItem.course)}" placeholder="수강대상 (예: 고등수학)" class="w-full px-3 py-2 border rounded-xl" />
+            <input required name="target" value="${esc(fItem.target)}" placeholder="대상 (예: 중2~고3)" class="w-full px-3 py-2 border rounded-xl" />
+            <input required name="time" value="${esc(fItem.time)}" placeholder="교습시간 (예: 주당 3회)" class="w-full px-3 py-2 border rounded-xl" />
+            <div class="grid grid-cols-2 gap-2">
+              <input required type="number" name="capacity" value="${fItem.capacity}" placeholder="정원" class="w-full px-3 py-2 border rounded-xl" />
+              <input required type="number" name="fee" value="${fItem.fee}" placeholder="교습비(원)" class="w-full px-3 py-2 border rounded-xl font-bold" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">취소</button>
+              <button type="submit" class="px-5 py-2 bg-[#0F2557] text-white rounded-xl font-black cursor-pointer">저장</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function saveFeeModal(e, editId) {
+      e.preventDefault();
+      const f = e.target;
+      const obj = { id: editId || 'FEE-' + Date.now(), course: f.course.value.trim(), target: f.target.value.trim(), capacity: Number(f.capacity.value) || 5, time: f.time.value.trim(), fee: Number(f.fee.value) || 0, note: '' };
+      if (editId) {
+        const idx = state.officialFees.findIndex(x => x.id === editId);
+        if (idx >= 0) state.officialFees[idx] = obj;
+      } else state.officialFees.push(obj);
+      saveState(); closeModal(); render(); showToast('교습비 항목이 저장되었습니다.');
+    }
+
+    // =========================================================================
+    // 8. [탭 5] 교육청 감사 자료 (학생명부 · 금전출납부 · 영수증 가로 2열 연속 인쇄 · 월별 청구)
+    // =========================================================================
+    function renderAudit() {
+      const sub = ui.auditSubTab;
+      return `
+        <div class="space-y-4">
+          <div class="card p-3 flex flex-wrap gap-1.5">
+            ${[
+              ['roster', '① 학생명부 (수강생 대장)'],
+              ['cashbook', '② 금전출납부 (출납일지)'],
+              ['receipt', '③ 교습비 영수증 (가로 2열 인쇄)'],
+              ['billing', '④ 월별 교습비 청구 확인']
+            ].map(([id, label]) => `
+              <button onclick="ui.auditSubTab='${id}'; render();" class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer ${sub === id ? 'bg-[#0F2557] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${label}</button>
+            `).join('')}
+          </div>
+          ${sub === 'roster' ? renderAuditRoster() : sub === 'cashbook' ? renderAuditCashbook() : sub === 'receipt' ? renderAuditReceipt() : renderAuditBilling()}
+        </div>
+      `;
+    }
+
+    function renderAuditRoster() {
+      return `
+        <div class="card overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="text-base font-black text-[#0F2557]">교육청 지도점검용 수강생 대장 (학생명부)</h3>
+            <button onclick="printRoster()" class="px-3.5 py-2 bg-[#0F2557] text-white text-xs font-black rounded-xl cursor-pointer">A4 학생명부 인쇄</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="bg-slate-50 border-b"><th class="p-3">번호</th><th class="p-3">성명</th><th class="p-3">학교/학년</th><th class="p-3">수강과목</th><th class="p-3">수업시작일</th><th class="p-3">월 교습비</th><th class="p-3">학부모 연락처</th><th class="p-3">상태</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${state.students.map((s, i) => `
+                  <tr>
+                    <td class="p-3">${i + 1}</td>
+                    <td class="p-3 font-black text-[#0F2557]">${esc(s.name)}</td>
+                    <td class="p-3">${esc(s.school)} ${esc(s.grade)}</td>
+                    <td class="p-3">${esc(s.courseLabel)}</td>
+                    <td class="p-3">${esc(s.startDate || '-')}</td>
+                    <td class="p-3 font-bold">${Number(s.tuition).toLocaleString()}원</td>
+                    <td class="p-3">${esc(s.parentPhone)}</td>
+                    <td class="p-3 font-bold">${esc(s.status)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function printRoster() {
+      runPrint(`
+        <div>
+          <h2 style="text-align:center; font-size:18px; font-weight:900; margin-bottom:6px;">수 강 생 대 장 (학생명부)</h2>
+          <div style="font-size:11px; margin-bottom:10px; display:flex; justify-content:space-between;"><span>학원명: ${esc(state.academy.name)} (${esc(state.academy.regNo)})</span><span>출력일: ${getTodayStr()}</span></div>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;" border="1">
+            <thead><tr style="background:#F1F5F9;"><th style="padding:5px;">연번</th><th style="padding:5px;">성명</th><th style="padding:5px;">학교/학년</th><th style="padding:5px;">수강과정</th><th style="padding:5px;">시작일</th><th style="padding:5px;">교습비</th><th style="padding:5px;">연락처</th><th style="padding:5px;">구분</th></tr></thead>
+            <tbody>${state.students.map((s, i) => `<tr><td style="padding:5px; text-align:center;">${i+1}</td><td style="padding:5px; font-weight:700;">${esc(s.name)}</td><td style="padding:5px;">${esc(s.school)} ${esc(s.grade)}</td><td style="padding:5px;">${esc(s.courseLabel)}</td><td style="padding:5px;">${esc(s.startDate||'-')}</td><td style="padding:5px; text-align:right;">${Number(s.tuition).toLocaleString()}원</td><td style="padding:5px;">${esc(s.parentPhone)}</td><td style="padding:5px; text-align:center;">${esc(s.status)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      `);
+    }
+
+    function renderAuditCashbook() {
+      let bal = 0;
+      const asc = [...state.cashbook].sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).map(row => {
+        bal += row.type === '수입' ? Number(row.amount) : -Number(row.amount);
+        return { ...row, balance: bal };
+      }).reverse();
+
+      return `
+        <div class="card p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-black text-[#0F2557]">금전출납부 (출납일지)</h3>
+            <button onclick="printCashbook()" class="px-3.5 py-2 bg-[#0F2557] text-white text-xs font-black rounded-xl cursor-pointer">A4 금전출납부 인쇄</button>
+          </div>
+          <form onsubmit="addCashRow(event)" class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+            <input type="date" name="date" value="${getTodayStr()}" class="px-2.5 py-2 rounded-lg border bg-white" required />
+            <select name="type" class="px-2.5 py-2 rounded-lg border bg-white font-bold"><option value="수입">수입 (+)</option><option value="지출">지출 (-)</option></select>
+            <input name="category" placeholder="항목 (교습비/임대료)" class="px-2.5 py-2 rounded-lg border bg-white" required />
+            <input name="desc" placeholder="적요" class="sm:col-span-2 px-2.5 py-2 rounded-lg border bg-white" required />
+            <div class="flex gap-1">
+              <input type="number" name="amount" placeholder="금액" class="w-full px-2 py-2 rounded-lg border bg-white" required />
+              <button class="px-3 py-2 bg-[#0F2557] text-white font-black rounded-lg cursor-pointer">추가</button>
+            </div>
+          </form>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="bg-slate-50 border-b"><th class="p-2.5">일자</th><th class="p-2.5">구분</th><th class="p-2.5">항목</th><th class="p-2.5">적요</th><th class="p-2.5 text-right">수입</th><th class="p-2.5 text-right">지출</th><th class="p-2.5 text-right">잔액</th><th class="p-2.5 text-center">삭제</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${asc.map(r => `
+                  <tr>
+                    <td class="p-2.5">${esc(r.date)}</td>
+                    <td class="p-2.5 font-bold ${r.type==='수입'?'text-[#0F2557]':'text-[#C1272D]'}">${r.type}</td>
+                    <td class="p-2.5">${esc(r.category)}</td>
+                    <td class="p-2.5">${esc(r.desc)}</td>
+                    <td class="p-2.5 text-right font-bold text-[#0F2557]">${r.type==='수입' ? Number(r.amount).toLocaleString() : '-'}</td>
+                    <td class="p-2.5 text-right font-bold text-[#C1272D]">${r.type==='지출' ? Number(r.amount).toLocaleString() : '-'}</td>
+                    <td class="p-2.5 text-right font-black">${r.balance.toLocaleString()}원</td>
+                    <td class="p-2.5 text-center"><button onclick="deleteCashRow('${r.id}')" class="text-slate-400 hover:text-[#C1272D] cursor-pointer">✕</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function addCashRow(e) {
+      e.preventDefault();
+      const f = e.target;
+      state.cashbook.unshift({ id: 'CB-' + Date.now(), date: f.date.value, type: f.type.value, category: f.category.value.trim(), desc: f.desc.value.trim(), amount: Number(f.amount.value) || 0 });
+      saveState(); render(); showToast('금전출납부에 기록되었습니다.');
+    }
+
+    function deleteCashRow(id) {
+      state.cashbook = state.cashbook.filter(x => x.id !== id);
+      saveState(); render(); showToast('출납 내역이 삭제되었습니다.');
+    }
+
+    function printCashbook() {
+      let bal = 0;
+      const rows = [...state.cashbook].sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).map(r => {
+        bal += r.type === '수입' ? Number(r.amount) : -Number(r.amount);
+        return `<tr><td style="padding:5px;">${esc(r.date)}</td><td style="padding:5px;">${esc(r.category)}</td><td style="padding:5px;">${esc(r.desc)}</td><td style="padding:5px; text-align:right;">${r.type==='수입'?Number(r.amount).toLocaleString():''}</td><td style="padding:5px; text-align:right;">${r.type==='지출'?Number(r.amount).toLocaleString():''}</td><td style="padding:5px; text-align:right; font-weight:700;">${bal.toLocaleString()}</td></tr>`;
+      }).join('');
+      runPrint(`
+        <div>
+          <h2 style="text-align:center; font-size:18px; font-weight:900; margin-bottom:10px;">금 전 출 납 부 (${esc(state.academy.name)})</h2>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;" border="1">
+            <thead><tr style="background:#F1F5F9;"><th style="padding:5px;">일자</th><th style="padding:5px;">항목</th><th style="padding:5px;">적요</th><th style="padding:5px;">수입</th><th style="padding:5px;">지출</th><th style="padding:5px;">잔액</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `);
+    }
+
+    // 교습비 영수증 (가로 2열 배치 & 개별 / 월별 일괄 연속 출력)
+    function buildReceiptPairHtml(rcp) {
+      const acc = getPrimaryAccount();
+      const ymLabel = rcp.month ? `${rcp.month.split('-')[0]}년 ${Number(rcp.month.split('-')[1])}월분` : '해당 월분';
+      const box = (roleLabel) => `
+        <div style="border:1.8px solid #0F2557; border-radius:12px; padding:14px; background:#fff; font-size:11px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0F2557; padding-bottom:6px; margin-bottom:10px;">
+            <strong style="font-size:14px; color:#0F2557;">교습비등 영수증</strong>
+            <span style="background:#F1F5F9; padding:2px 8px; border-radius:99px; font-size:10px; font-weight:800; color:#334155;">${roleLabel}</span>
+          </div>
+          <div style="margin-bottom:4px;">영수증번호: ${esc(rcp.no)} | 발행일: ${esc(rcp.date)}</div>
+          <div style="margin-bottom:4px;">성명: <strong style="font-size:12px;">${esc(rcp.studentName)}</strong> | 교습기간: ${ymLabel}</div>
+          <div style="margin-bottom:10px;">수강과목: ${esc(rcp.course)}</div>
+          <div style="background:#F8FAFC; padding:8px 10px; border-radius:8px; font-size:13px; font-weight:900; color:#0F2557; margin-bottom:10px;">
+            영수금액: ${Number(rcp.amount).toLocaleString()}원 (${esc(rcp.method || '계좌이체')})
+          </div>
+          <div style="font-size:10px; color:#475569;">${esc(state.academy.name)} (${esc(state.academy.phone)}) · ${esc(acc.bank)} ${esc(acc.number)}</div>
+        </div>
+      `;
+      return `
+        <div class="receipt-pair-grid" style="margin-bottom:14px; padding-bottom:14px; border-bottom:1.5px dashed #CBD5E1;">
+          ${box('학원 보관용 (원부)')}
+          <div class="receipt-pair-divider"></div>
+          ${box('학부모 교부용')}
+        </div>
+      `;
+    }
+
+    function renderAuditReceipt() {
+      const selRcp = state.receipts.find(r => r.id === ui.selectedReceiptId) || state.receipts[0];
+      return `
+        <div class="card p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="ui.selectedReceiptId=this.value; render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-black text-[#0F2557]">
+                ${state.receipts.map(r => `<option value="${r.id}" ${selRcp && r.id === selRcp.id ? 'selected' : ''}>${esc(r.no)} | ${esc(r.studentName)} (${Number(r.amount).toLocaleString()}원)</option>`).join('')}
+              </select>
+              ${selRcp ? `<button onclick="printSingleReceipt('${selRcp.id}')" class="px-4 py-2 bg-[#0F2557] text-white text-xs font-black rounded-xl cursor-pointer">선택 영수증 가로 2부 인쇄</button>` : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 bg-sky-50 px-3 py-2 rounded-xl border border-sky-200">
+              <span class="text-xs font-black text-[#0F2557]">월별 전체 일괄 출력:</span>
+              <input type="month" value="${ui.receiptMonth}" onchange="ui.receiptMonth=this.value;" class="px-2 py-1 rounded-lg border text-xs font-bold bg-white" />
+              <button onclick="printMonthlyAllReceipts()" class="px-3.5 py-1.5 bg-[#29ABE2] hover:bg-[#1f96c9] text-white text-xs font-black rounded-lg cursor-pointer">전체 재원생 가로 2열 연속 인쇄</button>
+            </div>
+          </div>
+
+          ${selRcp ? buildReceiptPairHtml(selRcp) : '<p class="text-xs text-slate-400 text-center py-6">발행된 영수증이 없습니다.</p>'}
+        </div>
+      `;
+    }
+
+    function printSingleReceipt(rcpId) {
+      const rcp = state.receipts.find(r => r.id === rcpId);
+      if (!rcp) return;
+      runPrint(buildReceiptPairHtml(rcp));
+    }
+
+    function printMonthlyAllReceipts() {
+      const ym = ui.receiptMonth;
+      const active = state.students.filter(s => s.status === '재원');
+      if (!active.length) { showToast('출력할 재원생이 없습니다.'); return; }
+      const html = active.map((st, idx) => {
+        const existing = state.receipts.find(r => r.studentId === st.id && r.month === ym);
+        const rcp = existing || {
+          no: `RCP-${ym.replace('-', '')}-${String(idx + 1).padStart(3, '0')}`,
+          date: getTodayStr(),
+          month: ym,
+          studentName: st.name,
+          course: st.courseLabel || '정규 과정',
+          amount: st.tuition || 0,
+          method: '계좌이체'
+        };
+        return buildReceiptPairHtml(rcp);
+      }).join('');
+      runPrint(html);
+    }
+
+    function renderAuditBilling() {
+      const ym = ui.billingMonth;
+      const active = [...state.students.filter(s => s.status === '재원')].sort((a, b) => (a.billingDay || 5) - (b.billingDay || 5));
+      return `
+        <div class="card overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-black text-[#0F2557]">${ym} 월별 교습비 자동 청구 확인판</h3>
+            <input type="month" value="${ym}" onchange="ui.billingMonth=this.value; render();" class="px-3 py-1.5 rounded-xl border text-xs font-black" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr class="bg-slate-50 border-b"><th class="p-3">납부일</th><th class="p-3">학생명</th><th class="p-3">수강과정</th><th class="p-3">교습비</th><th class="p-3">상태</th><th class="p-3 text-right">처리</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${active.map(st => {
+                  const paid = !!(st.paidMonths && st.paidMonths[ym]);
+                  return `
+                    <tr>
+                      <td class="p-3 font-black text-[#C1272D]">매월 ${st.billingDay || 5}일</td>
+                      <td class="p-3 font-black text-[#0F2557]">${esc(st.name)} <span class="font-normal text-slate-400">${esc(st.school)}</span></td>
+                      <td class="p-3">${esc(st.courseLabel)}</td>
+                      <td class="p-3 font-bold">${Number(st.tuition).toLocaleString()}원</td>
+                      <td class="p-3"><span class="px-2.5 py-0.5 rounded-full font-black ${paid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-[#C1272D]'}">${paid ? '완납' : '미납'}</span></td>
+                      <td class="p-3 text-right space-x-1">
+                        ${!paid ? `<button onclick="markStudentPaid('${st.id}','${ym}')" class="px-2.5 py-1 bg-[#0F2557] text-white font-bold rounded-lg cursor-pointer">수납(장부반영)</button>` : ''}
+                        <button onclick="openBillingNotify('${st.id}')" class="px-2.5 py-1 bg-[#FEE500] text-[#191919] font-bold rounded-lg cursor-pointer">청구알림</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. [탭 6] 월간 학원 운영표 (일 빨강 / 토 파랑 + 6색 카테고리 상세 일정 모달)
+    // =========================================================================
+    function renderCalendar() {
+      const [y, m] = ui.calMonth.split('-').map(Number);
+      const firstDow = new Date(y, m - 1, 1).getDay();
+      const lastDate = new Date(y, m, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push(null);
+      for (let d = 1; d <= lastDate; d++) cells.push(d);
+
+      return `
+        <div class="space-y-4">
+          <div class="card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-black text-[#0F2557]">${y}년 ${m}월 학원 운영표</h2>
+              <div class="flex gap-2 flex-wrap items-center">
+                <button onclick="shiftCalMonth(-1)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black text-[#0F2557] cursor-pointer">◀ 이전달</button>
+                <input type="month" value="${ui.calMonth}" onchange="ui.calMonth=this.value; render();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-black" />
+                <button onclick="shiftCalMonth(1)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black text-[#0F2557] cursor-pointer">다음달 ▶</button>
+                <button onclick="openCalEventModal('${ui.calMonth}-15')" class="px-3.5 py-2 bg-[#29ABE2] hover:bg-[#1f96c9] text-white text-xs font-black rounded-xl cursor-pointer">+ 일정 추가</button>
+                <button onclick="copyMonthlyNotice()" class="px-3.5 py-2 bg-[#FEE500] text-[#191919] text-xs font-black rounded-xl cursor-pointer">카톡 안내문 복사</button>
+                <button onclick="printCalendar()" class="px-3.5 py-2 bg-[#0F2557] text-white text-xs font-black rounded-xl cursor-pointer">A4 월간 운영표 인쇄</button>
+              </div>
+            </div>
+            <!-- 색상 범례 -->
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${CAL_CATEGORIES.map(c => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold" style="background:${c.bg}; color:${c.color};"><span class="w-2 h-2 rounded-full" style="background:${c.color};"></span>${c.label}</span>`).join('')}
+            </div>
+          </div>
+
+          <div class="card p-4 overflow-x-auto">
+            <div class="min-w-[700px]">
+              <div class="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-black">
+                <div class="py-2 rounded-xl bg-rose-50 text-[#DC2626]">일</div>
+                <div class="py-2 rounded-xl bg-slate-100 text-slate-700">월</div>
+                <div class="py-2 rounded-xl bg-slate-100 text-slate-700">화</div>
+                <div class="py-2 rounded-xl bg-slate-100 text-slate-700">수</div>
+                <div class="py-2 rounded-xl bg-slate-100 text-slate-700">목</div>
+                <div class="py-2 rounded-xl bg-slate-100 text-slate-700">금</div>
+                <div class="py-2 rounded-xl bg-blue-50 text-[#2563EB]">토</div>
+              </div>
+              <div class="grid grid-cols-7 gap-2">
+                ${cells.map((day, idx) => {
+                  if (!day) return `<div class="min-h-[96px] rounded-xl bg-slate-50/40"></div>`;
+                  const dow = idx % 7;
+                  const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                  const dayEvents = state.calendarEvents.filter(ev => ev.date === dateStr);
+                  const boxTone = dow === 0 ? 'bg-rose-50/40 border-rose-200/80' : dow === 6 ? 'bg-blue-50/40 border-blue-200/80' : 'bg-white border-slate-200';
+                  const numTone = dow === 0 ? 'text-[#DC2626]' : dow === 6 ? 'text-[#2563EB]' : 'text-slate-700';
+                  return `
+                    <div onclick="openCalEventModal('${dateStr}')" class="min-h-[96px] p-2 rounded-xl border ${boxTone} hover:border-[#0F2557] transition cursor-pointer flex flex-col gap-1">
+                      <div class="text-xs font-black ${numTone}">${day}</div>
+                      ${dayEvents.map(ev => {
+                        const cat = CAL_CATEGORIES.find(c => c.id === ev.category) || CAL_CATEGORIES[0];
+                        return `<div onclick="event.stopPropagation(); openCalEventModal('${dateStr}','${ev.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold text-white truncate shadow-xs" style="background:${cat.color};" title="${esc(ev.title)} ${esc(ev.time||'')}">${esc(ev.title)}</div>`;
+                      }).join('')}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openCalEventModal(dateStr, editId) {
+      const ev = editId ? state.calendarEvents.find(x => x.id === editId) : { id: '', date: dateStr, category: 'special', title: '', time: '', target: '', memo: '' };
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl my-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-black text-[#0F2557]">${editId ? '월간 일정 수정' : '새 월간 일정 등록'}</h3>
+            <button onclick="closeModal()" class="text-slate-400 cursor-pointer">✕</button>
+          </div>
+          <form onsubmit="saveCalEvent(event,'${esc(ev.id)}')" class="mt-4 space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="font-bold text-slate-500">날짜</label><input required type="date" name="date" value="${esc(ev.date)}" class="w-full px-3 py-2 border rounded-xl mt-1 font-bold" /></div>
+              <div><label class="font-bold text-slate-500">시간</label><input name="time" value="${esc(ev.time || '')}" placeholder="예: 18:00 / 종일" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+            </div>
+            <div>
+              <label class="font-bold text-slate-500 block mb-1.5">일정 종류 · 색상 선택</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${CAL_CATEGORIES.map(c => `
+                  <label class="flex items-center gap-2 p-2 rounded-xl border cursor-pointer hover:bg-slate-50">
+                    <input type="radio" name="category" value="${c.id}" ${ev.category === c.id ? 'checked' : ''} />
+                    <span class="w-3 h-3 rounded-full shrink-0" style="background:${c.color};"></span>
+                    <span class="font-bold text-slate-700">${c.label}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+            <div><label class="font-bold text-slate-500">일정 제목 *</label><input required name="title" value="${esc(ev.title)}" placeholder="예: 12월 정기 성장보고서 발송" class="w-full px-3 py-2 border rounded-xl mt-1 font-bold" /></div>
+            <div><label class="font-bold text-slate-500">대상</label><input name="target" value="${esc(ev.target || '')}" placeholder="예: 전체 재원생 / 고등부" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+            <div><label class="font-bold text-slate-500">상세 메모</label><textarea name="memo" rows="2" class="w-full px-3 py-2 border rounded-xl mt-1">${esc(ev.memo || '')}</textarea></div>
+            <div class="pt-2 flex items-center justify-between border-t border-slate-100">
+              ${editId ? `<button type="button" onclick="deleteCalEvent('${ev.id}')" class="px-3 py-2 bg-rose-50 text-[#C1272D] font-bold rounded-xl cursor-pointer">삭제</button>` : '<span></span>'}
+              <div class="flex gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 font-bold rounded-xl cursor-pointer">취소</button>
+                <button type="submit" class="px-5 py-2 bg-[#0F2557] text-white font-black rounded-xl cursor-pointer">저장</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function saveCalEvent(e, editId) {
+      e.preventDefault();
+      const f = e.target;
+      const obj = {
+        id: editId || 'EV-' + Date.now(),
+        date: f.date.value,
+        category: f.category.value,
+        title: f.title.value.trim(),
+        time: f.time.value.trim(),
+        target: f.target.value.trim(),
+        memo: f.memo.value.trim()
+      };
+      if (editId) {
+        const idx = state.calendarEvents.findIndex(x => x.id === editId);
+        if (idx >= 0) state.calendarEvents[idx] = obj;
+      } else state.calendarEvents.push(obj);
+      saveState(); closeModal(); render(); showToast('월간 일정이 저장되었습니다.');
+    }
+
+    function deleteCalEvent(id) {
+      state.calendarEvents = state.calendarEvents.filter(x => x.id !== id);
+      saveState(); closeModal(); render(); showToast('일정이 삭제되었습니다.');
+    }
+
+    function copyMonthlyNotice() {
+      const [y, m] = ui.calMonth.split('-').map(Number);
+      const list = state.calendarEvents.filter(e => String(e.date || '').startsWith(ui.calMonth)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      const lines = list.map(e => `• ${e.date.slice(5)} (${e.time || '종일'}): ${e.title}${e.memo ? ' - ' + e.memo : ''}`);
+      copyText(`[${state.academy.name} ${y}년 ${m}월 학원 운영 일정 안내]\n\n${lines.join('\n') || '등록된 일정이 없습니다.'}\n\n문의: ${state.academy.phone} / ${state.academy.directorPhone} (${state.academy.website})`, '월간 학원 운영 안내문이 복사되었습니다.');
+    }
+
+    function printCalendar() {
+      const [y, m] = ui.calMonth.split('-').map(Number);
+      const firstDow = new Date(y, m - 1, 1).getDay();
+      const lastDate = new Date(y, m, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push(null);
+      for (let d = 1; d <= lastDate; d++) cells.push(d);
+      while (cells.length % 7 !== 0) cells.push(null);
+
+      let rowsHtml = '';
+      for (let r = 0; r < cells.length; r += 7) {
+        rowsHtml += '<tr>' + cells.slice(r, r + 7).map((day, dow) => {
+          if (!day) return '<td style="height:75px; background:#f8fafc;"></td>';
+          const ds = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const evs = state.calendarEvents.filter(e => e.date === ds);
+          const color = dow === 0 ? '#DC2626' : dow === 6 ? '#2563EB' : '#1E293B';
+          const bg = dow === 0 ? '#FEF2F2' : dow === 6 ? '#EFF6FF' : '#FFFFFF';
+          return `<td style="height:75px; vertical-align:top; padding:5px; background:${bg};"><div style="font-weight:900; color:${color}; margin-bottom:4px;">${day}</div>${evs.map(e => {
+            const cat = CAL_CATEGORIES.find(c => c.id === e.category) || CAL_CATEGORIES[0];
+            return `<div style="background:${cat.color}; color:#fff; font-size:10px; padding:2px 4px; border-radius:4px; margin-bottom:2px;">${esc(e.title)}</div>`;
+          }).join('')}</td>`;
+        }).join('') + '</tr>';
+      }
+      runPrint(`
+        <div>
+          <h2 style="text-align:center; font-size:20px; font-weight:900; color:#0F2557; margin-bottom:10px;">${esc(state.academy.name)} ${y}년 ${m}월 학원 운영표</h2>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;" border="1">
+            <thead><tr>
+              <th style="padding:6px; background:#FEE2E2; color:#DC2626;">일</th><th style="padding:6px; background:#F1F5F9;">월</th><th style="padding:6px; background:#F1F5F9;">화</th><th style="padding:6px; background:#F1F5F9;">수</th><th style="padding:6px; background:#F1F5F9;">목</th><th style="padding:6px; background:#F1F5F9;">금</th><th style="padding:6px; background:#DBEAFE; color:#2563EB;">토</th>
+            </tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div style="text-align:center; font-size:11px; color:#475569; margin-top:10px;">☎ ${esc(state.academy.phone)} / 원장 ${esc(state.academy.directorPhone)} | ${esc(state.academy.website)}</div>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 10. [탭 7] 알림 · 보고서 · 블로그 (사진/동영상 첨부 + Web Share)
+    // =========================================================================
+    function renderNotify() {
+      const active = state.students.filter(s => s.status === '재원');
+      const selSt = state.students.find(s => s.id === ui.notifyStudentId) || active[0] || state.students[0];
+      if (selSt && !ui.notifyStudentId) ui.notifyStudentId = selSt.id;
+
+      return `
+        <div class="card p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-black text-[#0F2557]">학부모 알림 · 성장보고서 · 블로그 원고 스튜디오</h2>
+              <p class="text-xs text-slate-500">사진·동영상을 첨부해 아이패드 카카오톡/메시지로 바로 공유하거나 원고를 복사할 수 있습니다.</p>
+            </div>
+            <select onchange="ui.notifyStudentId=this.value; render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-black text-[#0F2557]">
+              ${state.students.map(s => `<option value="${s.id}" ${selSt && s.id === selSt.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.school)} ${esc(s.grade)})</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="applyNotifyTemplate('billing')" class="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[#C1272D] text-xs font-black cursor-pointer">교습비·계좌 안내</button>
+            <button onclick="applyNotifyTemplate('daily')" class="px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-[#0284C7] text-xs font-black cursor-pointer">오늘의 출결·진도</button>
+            <button onclick="applyNotifyTemplate('textbook')" class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-black cursor-pointer">사용 교재 안내</button>
+            <button onclick="applyNotifyTemplate('report')" class="px-3 py-2 rounded-xl bg-[#0F2557] text-white text-xs font-black cursor-pointer">월말 성장보고서 생성</button>
+            <button onclick="applyNotifyTemplate('blog')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black cursor-pointer">블로그·소식지 원고</button>
+          </div>
+
+          <textarea id="notify-textarea" rows="12" oninput="ui.notifyText=this.value" placeholder="상단 템플릿 버튼을 누르거나 발송할 문구를 입력하세요..." class="w-full p-4 rounded-xl border border-slate-200 text-xs leading-relaxed bg-slate-50/50 focus:bg-white">${esc(ui.notifyText)}</textarea>
+
+          <!-- 사진·동영상 첨부 -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-[#0F2557]">사진 · 동영상 첨부 (${ui.notifyFiles.length}개)</span>
+              <label class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-[#0F2557] cursor-pointer hover:bg-slate-100">
+                + 파일 선택
+                <input type="file" accept="image/*,video/*" multiple onchange="onNotifyFilesChange(event)" class="hidden" />
+              </label>
+            </div>
+            ${ui.notifyFiles.length ? `
+              <div class="flex flex-wrap gap-2">
+                ${ui.notifyFiles.map((f, idx) => `
+                  <div class="px-2.5 py-1.5 rounded-lg bg-white border text-xs flex items-center gap-2">
+                    <span class="font-semibold truncate max-w-[160px]">${esc(f.name)}</span>
+                    <button onclick="removeNotifyFile(${idx})" class="text-[#C1272D] font-bold cursor-pointer">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button onclick="copyText(ui.notifyText,'문구가 복사되었습니다.')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black cursor-pointer">문구 복사</button>
+            ${selSt ? `<a href="sms:${esc(selSt.parentPhone)}?body=${encodeURIComponent(ui.notifyText || '')}" class="px-4 py-2.5 rounded-xl bg-[#29ABE2] text-white text-xs font-black">문자(SMS) 열기</a>` : ''}
+            <button onclick="openKakaoWithCopy()" class="px-4 py-2.5 rounded-xl bg-[#FEE500] text-[#191919] text-xs font-black cursor-pointer">카톡 복사 후 열기</button>
+            <button onclick="shareNotifyNative()" class="px-4 py-2.5 rounded-xl bg-[#0F2557] text-white text-xs font-black cursor-pointer">아이패드 공유 (사진·영상 포함)</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function applyNotifyTemplate(type) {
+      const st = state.students.find(s => s.id === ui.notifyStudentId) || state.students[0];
+      const acc = getPrimaryAccount();
+      if (!st) return;
+
+      if (type === 'billing') {
+        ui.notifyText = `[${state.academy.name}] 안녕하세요, ${st.parentName} 학부모님.\n${st.name} 학생의 교습비 납부 안내드립니다.\n\n• 수강과정: ${st.courseLabel}\n• 월 교습비: ${Number(st.tuition).toLocaleString()}원 (매월 ${st.billingDay || 5}일)\n• 수납계좌: ${acc.bank} ${acc.number} (예금주: ${acc.holder})\n\n항상 믿고 맡겨주셔서 감사합니다.\n문의: ${state.academy.phone} / 원장 ${state.academy.directorPhone}`;
+      } else if (type === 'daily') {
+        const rec = (st.history || [])[0];
+        ui.notifyText = `[${state.academy.name}] ${st.name} 학생 학습 알림 (${rec ? rec.date : getTodayStr()})\n\n• 출결: ${rec ? rec.attendance : '출석'} / 과제: ${rec ? rec.homework : '상'}\n• 오늘의 진도: ${rec ? rec.progress : '정규 커리큘럼 진행'}\n• 원장 관찰 메모: ${rec && rec.memo ? rec.memo : '집중하여 성실히 수업에 참여했습니다.'}\n\n문의: ${state.academy.phone}`;
+      } else if (type === 'textbook') {
+        const myCls = getActiveClasses().filter(c => (st[getStudentClassField()] || []).includes(c.id));
+        const bText = myCls.map(c => `• ${c.name}: 주교재(${c.mainBook||'-'}) / 부교재(${c.subBook||'-'}) / 문제집(${c.workbook||'-'})`).join('\n');
+        ui.notifyText = `[${state.academy.name}] ${st.name} 학생 사용 교재 안내\n\n${bText || '• 반 배정 후 교재가 안내됩니다.'}\n\n문의: ${state.academy.phone}`;
+      } else if (type === 'report') {
+        const latest = (st.scores || [])[(st.scores || []).length - 1];
+        ui.notifyText = `[${state.academy.name}] ${st.name} 학생 월말 성장 보고서\n\n안녕하세요, ${st.parentName} 학부모님.\n정원 4명 이내 소수정예 수업을 통해 확인한 ${st.name}(${st.school} ${st.grade}) 학생의 성장 기록을 전해드립니다.\n\n1. 학습 태도 및 성취도\n• 적응도: ${st.care?.adapt || '우수'} / 과제 성취도: ${st.care?.hw || 'A(90%↑)'} / 이해력: ${st.care?.comp || '우수'}\n${latest ? `• 최근 성적(${latest.label}): 수학 ${latest.math}점 / 과학 ${latest.science}점` : ''}\n\n2. 진학 목표 및 보완 방향\n• 목표: ${st.care?.goalSchool || '상위권 진학'} (${st.care?.goalMajor || '이공계'})\n• 핵심 지도: ${st.care?.weakPoint || '서술형 논리력과 심화 응용력 강화'}\n\n앞으로도 스스로 생각하는 힘을 기를 수 있도록 책임 지도하겠습니다.\n☎ ${state.academy.phone} / 원장 ${state.academy.directorPhone} (${state.academy.website})`;
+      } else if (type === 'blog') {
+        ui.notifyText = `[카이스트 수학과학 전문학원] 반 정원 4명 이내 소수정예, 스스로 생각하는 구조를 세웁니다.\n\n안녕하세요! ${state.academy.name}입니다.\n\n■ 본원 운영 원칙\n• 각 반 정원 4명 이내 철저한 소수정예 책임지도 (전체 30명 내외)\n• 평일 17:00~23:00 (수학 주3회 90분 / 과학 주2회 90분)\n• 주말 토·일 09:00~20:00 (각 반 3시간 연강 집중 특강)\n\n📌 상담 및 입학 문의\n• 홈페이지: https://${state.academy.website}\n• 학원전화: ${state.academy.phone}\n• 원장직통: ${state.academy.directorPhone}\n#사천수학학원 #사천과학학원 #카이스트수학과학전문학원 #소수정예학원`;
+      }
+      render();
+      showToast('템플릿이 적용되었습니다.');
+    }
+
+    function onNotifyFilesChange(e) {
+      const files = Array.from(e.target.files || []);
+      ui.notifyFiles = [...ui.notifyFiles, ...files];
+      render();
+    }
+
+    function removeNotifyFile(idx) {
+      ui.notifyFiles.splice(idx, 1);
+      render();
+    }
+
+    function openKakaoWithCopy() {
+      copyText(ui.notifyText || '', '문구가 복사되었습니다. 카카오톡에 붙여넣어 주세요.');
+      setTimeout(() => { window.location.href = 'kakaotalk://'; }, 300);
+    }
+
+    async function shareNotifyNative() {
+      if (!navigator.share) {
+        copyText(ui.notifyText || '', '이 브라우저는 직접 공유를 지원하지 않아 문구를 복사했습니다.');
+        return;
+      }
+      try {
+        const payload = { title: state.academy.name, text: ui.notifyText || '' };
+        if (ui.notifyFiles.length && navigator.canShare && navigator.canShare({ files: ui.notifyFiles })) {
+          payload.files = ui.notifyFiles;
+        }
+        await navigator.share(payload);
+      } catch (e) {
+        if (e.name !== 'AbortError') showToast('공유가 취소되었거나 지원되지 않는 파일입니다.');
+      }
+    }
+
+    // =========================================================================
+    // 11. [탭 8] 퇴원생 사후관리 (Alumni Care)
+    // =========================================================================
+    function renderAlumni() {
+      const list = state.students.filter(s => s.status === '퇴원');
+      return `
+        <div class="space-y-4">
+          <div class="card p-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-black text-[#0F2557]">퇴원생 사후관리 (Alumni Care)</h2>
+              <p class="text-xs text-slate-500">퇴원 사유, 재등록 가능성, 다음 연락 예정일을 체계적으로 관리하여 방학 특강·시험 기간 재등록으로 연결합니다.</p>
+            </div>
+            <span class="px-3 py-1.5 rounded-xl bg-rose-50 text-[#C1272D] text-xs font-black">관리 대상 ${list.length}명</span>
+          </div>
+
+          ${list.length === 0 ? `<div class="card p-8 text-center text-xs text-slate-400">현재 퇴원 상태인 학생이 없습니다.</div>` : `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              ${list.map(st => {
+                const al = st.alumni || { leaveDate: '-', reason: '', potential: '중', nextContactDate: '', logs: [] };
+                const diff = al.nextContactDate ? Math.round((new Date(al.nextContactDate + 'T00:00:00') - new Date(getTodayStr() + 'T00:00:00')) / 86400000) : null;
+                return `
+                  <div class="card p-4 space-y-3 text-xs">
+                    <div class="flex items-start justify-between">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="text-base font-black text-[#0F2557]">${esc(st.name)}</span>
+                          <span class="text-slate-500">${esc(st.school)} ${esc(st.grade)}</span>
+                          <span class="px-2 py-0.5 rounded-full font-black ${al.potential==='상'?'bg-emerald-100 text-emerald-700':al.potential==='중'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600'}">재등록 ${esc(al.potential)}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">퇴원일: ${esc(al.leaveDate || '-')} | 학부모: ${esc(st.parentName)} (${esc(st.parentPhone)})</div>
+                      </div>
+                      ${diff !== null ? `<span class="px-2.5 py-1 rounded-lg font-black ${diff <= 0 ? 'bg-[#C1272D] text-white' : 'bg-sky-100 text-[#0284C7]'}">${diff === 0 ? '오늘 연락(D-Day)' : diff < 0 ? '+' + Math.abs(diff) + '일 경과' : 'D-' + diff}</span>` : ''}
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <div class="sm:col-span-2"><label class="text-[10px] font-bold text-slate-400">퇴원 사유</label><input id="al-reason-${st.id}" value="${esc(al.reason || '')}" class="w-full px-2 py-1 border rounded-lg bg-white mt-0.5" /></div>
+                      <div><label class="text-[10px] font-bold text-slate-400">다음 연락일</label><input type="date" id="al-next-${st.id}" value="${esc(al.nextContactDate || '')}" class="w-full px-2 py-1 border rounded-lg bg-white mt-0.5" /></div>
+                    </div>
+
+                    <div class="flex gap-1.5">
+                      <input id="al-log-${st.id}" placeholder="사후관리 통화/문자 기록 추가..." class="flex-1 px-2.5 py-1.5 border rounded-lg" />
+                      <button onclick="saveAlumniCare('${st.id}')" class="px-3 py-1.5 bg-[#0F2557] text-white font-bold rounded-lg cursor-pointer">기록 저장</button>
+                    </div>
+
+                    <div class="space-y-1 max-h-24 overflow-y-auto">
+                      ${(al.logs || []).map(l => `<div class="p-1.5 bg-slate-50 rounded"><strong class="text-[#0F2557]">[${esc(l.date)}]</strong> ${esc(l.note)}</div>`).join('')}
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
+                      <div class="flex flex-wrap gap-1">
+                        <button onclick="copyAlumniMsg('${st.id}','hello')" class="px-2.5 py-1.5 bg-[#FEE500] text-[#191919] font-bold rounded-lg cursor-pointer">안부 인사</button>
+                        <button onclick="copyAlumniMsg('${st.id}','exam')" class="px-2.5 py-1.5 bg-amber-100 text-amber-800 font-bold rounded-lg cursor-pointer">시험 응원</button>
+                        <button onclick="copyAlumniMsg('${st.id}','vac')" class="px-2.5 py-1.5 bg-sky-100 text-[#0284C7] font-bold rounded-lg cursor-pointer">방학 특강</button>
+                      </div>
+                      <div class="flex gap-1">
+                        <a href="tel:${esc(st.parentPhone)}" class="px-2.5 py-1.5 bg-emerald-600 text-white font-bold rounded-lg">전화</a>
+                        <a href="sms:${esc(st.parentPhone)}" class="px-2.5 py-1.5 bg-[#29ABE2] text-white font-bold rounded-lg">문자</a>
+                        <button onclick="reEnrollStudent('${st.id}')" class="px-3 py-1.5 bg-[#0F2557] text-white font-black rounded-lg cursor-pointer">재등록 복귀</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function saveAlumniCare(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      if (!st.alumni) st.alumni = { leaveDate: getTodayStr(), reason: '', potential: '중', nextContactDate: '', logs: [] };
+      st.alumni.reason = document.getElementById(`al-reason-${studentId}`)?.value.trim() || '';
+      st.alumni.nextContactDate = document.getElementById(`al-next-${studentId}`)?.value || '';
+      const note = document.getElementById(`al-log-${studentId}`)?.value.trim();
+      if (note) st.alumni.logs.unshift({ date: getTodayStr(), note });
+      saveState(); render(); showToast('사후관리 기록이 저장되었습니다.');
+    }
+
+    function copyAlumniMsg(studentId, kind) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      let msg = '';
+      if (kind === 'exam') msg = `[${state.academy.name}] 안녕하세요 ${st.parentName} 학부모님! 다가오는 시험에서 ${st.name} 학생이 준비한 실력을 마음껏 발휘하길 진심으로 응원합니다. 궁금한 학습 질문이 있으면 언제든 편하게 연락 주세요. (원장 ${state.academy.directorPhone})`;
+      else if (kind === 'vac') msg = `[${state.academy.name}] 안녕하세요 ${st.parentName} 학부모님, 다가오는 방학 기간 4인 소수정예 몰입 특강을 개강합니다. ${st.name} 학생에게 꼭 맞는 반으로 우선 안내해 드릴 수 있으니 편하게 문의해 주세요. (원장 ${state.academy.directorPhone})`;
+      else msg = `[${state.academy.name}] 안녕하세요 ${st.parentName} 학부모님, ${st.name} 학생 잘 지내고 있는지 안부 여쭙니다. 늘 건강하고 학업에 좋은 결실 있기를 응원하겠습니다. (원장 ${state.academy.directorPhone})`;
+      copyText(msg, '사후관리 안내 문구가 복사되었습니다.');
+    }
+
+    function reEnrollStudent(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (st) { st.status = '재원'; saveState(); render(); showToast(`${st.name} 학생이 재원생으로 복귀되었습니다.`); }
+    }
+
+    // =========================================================================
+    // 12. 학원 기본 설정 & JSON 백업 / 복원
+    // =========================================================================
+    function openAcademySettingModal() {
+      const a = state.academy;
+      openModalHtml(`
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl my-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 class="text-base font-black text-[#0F2557]">학원 기본 정보 설정</h3>
+            <button onclick="closeModal()" class="text-slate-400 cursor-pointer">✕</button>
+          </div>
+          <form onsubmit="saveAcademySetting(event)" class="mt-4 space-y-3 text-xs">
+            <div><label class="font-bold text-slate-500">학원명</label><input required name="name" value="${esc(a.name)}" class="w-full px-3 py-2 border rounded-xl mt-1 font-bold" /></div>
+            <div><label class="font-bold text-slate-500">학원 등록번호 (교육청 감사자료용)</label><input name="regNo" value="${esc(a.regNo)}" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="font-bold text-slate-500">학원 전화</label><input name="phone" value="${esc(a.phone)}" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+              <div><label class="font-bold text-slate-500">원장 직통</label><input name="directorPhone" value="${esc(a.directorPhone)}" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+            </div>
+            <div><label class="font-bold text-slate-500">홈페이지</label><input name="website" value="${esc(a.website)}" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+            <div><label class="font-bold text-slate-500">학원 주소</label><input name="address" value="${esc(a.address)}" class="w-full px-3 py-2 border rounded-xl mt-1" /></div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">취소</button>
+              <button type="submit" class="px-5 py-2 bg-[#0F2557] text-white rounded-xl font-black cursor-pointer">저장</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function saveAcademySetting(e) {
+      e.preventDefault();
+      const f = e.target;
+      state.academy = {
+        ...state.academy,
+        name: f.name.value.trim(),
+        regNo: f.regNo.value.trim(),
+        phone: f.phone.value.trim(),
+        directorPhone: f.directorPhone.value.trim(),
+        website: f.website.value.trim(),
+        address: f.address.value.trim()
+      };
+      saveState(); closeModal(); render(); showToast('학원 기본 정보가 저장되었습니다.');
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kaist_academy_backup_${getTodayStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일이 다운로드되었습니다.');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          state = normalizeState(JSON.parse(reader.result));
+          saveState();
+          render();
+          showToast('백업 데이터가 정상 복원되었습니다.');
+        } catch (err) {
+          showToast('올바른 JSON 백업 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+    });
+  </script>
+</body>
+</html>
