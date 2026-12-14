@@ -17,6 +17,35 @@
   <style>
     * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #FFFFFF; color: #1E293B; -webkit-tap-highlight-color: transparent; }
+    /* 아이패드 Safari 입력창(특히 type="date", type="month") 및 플렉스/그리드 칸 넘침 방지 */
+    .grid > *, [class*="grid-cols-"] > * { min-width: 0 !important; }
+    input, select, textarea { min-width: 0 !important; max-width: 100% !important; box-sizing: border-box; }
+    input[type="checkbox"], input[type="radio"] { width: auto !important; }
+    input[type="date"], input[type="month"] {
+      display: block;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      height: 36px;
+      line-height: 34px;
+      padding: 0 8px !important;
+      font-size: 12px !important;
+      background-color: #FFFFFF;
+      color: #1E293B;
+      overflow: hidden;
+    }
+    input[type="date"]::-webkit-datetime-edit,
+    input[type="month"]::-webkit-datetime-edit {
+      padding: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+    input[type="date"]::-webkit-date-and-time-value,
+    input[type="month"]::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+      min-width: 0;
+    }
     .safe-top-header { background: linear-gradient(135deg, #071433 0%, #0F2557 52%, #19387d 100%); opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
     .safe-top-sidebar { padding-top: 1.5rem; }
     .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 1rem; box-shadow: 0 1px 3px rgba(15, 37, 87, 0.04); }
@@ -272,7 +301,7 @@
       const ym = currentYM();
       return {
         activeTab: 'desk',
-        scheduleMode: 'semester', // 'semester' | 'vacation'
+        scheduleMode: 'semester',
         vacationPeriod: '2027-01-04 ~ 2027-02-26',
         selectedDate: todayISO(),
         calendarYM: ym,
@@ -513,8 +542,8 @@
     }
 
     let state = loadState();
-    let attachedFiles = []; // 알림센터 첨부 사진/동영상 (세션 메모리)
-    let dailyDrafts = {}; // 오늘의 데스크 임시 입력값
+    let attachedFiles = [];
+    let dailyDrafts = {};
 
     function normalizeState(raw) {
       const base = createInitialState();
@@ -623,7 +652,6 @@
     }
 
     function renderChrome() {
-      // 대표 수납계좌 박스
       const acc = getPrimaryAccount();
       const accBox = document.getElementById('sidebar-account-box');
       if (accBox) {
@@ -636,7 +664,6 @@
           '<div class="text-[11px] text-slate-500 mt-0.5">예금주: ' + esc(acc.holder) + '</div>';
       }
 
-      // 8개 사이드바 메뉴
       const navItems = [
         { id: 'desk', label: '오늘의 데스크' },
         { id: 'students', label: '학생 · 상담 관리' },
@@ -665,7 +692,6 @@
       const setSlot = document.getElementById('settings-icon-slot');
       if (setSlot) setSlot.innerHTML = getNavIcon('settings');
 
-      // 헤더 연락처 & 학기/방학 모드 토글
       const pill = document.getElementById('header-contact-pill');
       if (pill) pill.textContent = '☎ ' + state.academy.phone + ' | ' + state.academy.website;
 
@@ -711,7 +737,6 @@
     // =========================================================================
     function getBillingAlertsForMonth(ym) {
       const today = new Date();
-      const [y, m] = ym.split('-').map(Number);
       const isCurMonth = ym === currentYM();
       const todayDate = today.getDate();
 
@@ -760,13 +785,11 @@
         .filter((c) => (c.days || []).includes(curDay))
         .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
-      // 퇴원생 D-Day 알림
       const todayStr = todayISO();
       const alumniAlerts = state.students.filter((s) => s.status === '퇴원' && s.alumni && s.alumni.nextContact && s.alumni.nextContact <= todayStr);
 
       return (
         '<div class="space-y-5">' +
-          // 1) 오늘의 교습비 자동 청구 확인 위젯
           '<div class="card p-4 sm:p-5 border-l-4 border-l-[#C1272D]">' +
             '<div class="flex flex-wrap items-center justify-between gap-2 mb-3">' +
               '<div>' +
@@ -797,7 +820,6 @@
             ) +
           '</div>' +
 
-          // 2) 핵심 요약 KPI 4개
           '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">' +
             '<div onclick="setTab(\'students\')" class="card p-4 cursor-pointer hover:border-[#0F2557]/40 transition">' +
               '<div class="text-xs font-bold text-slate-500">재원생 (목표 30명 내외)</div>' +
@@ -821,7 +843,6 @@
             '</div>' +
           '</div>' +
 
-          // 3) 메인 2단: 좌측 오늘의 수업 출결·진도 체크 / 우측 프랭클린 할 일 + 사후관리 알림
           '<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">' +
             '<div class="lg:col-span-2 space-y-4">' +
               '<div class="card p-4 flex flex-wrap items-center justify-between gap-3">' +
@@ -829,7 +850,7 @@
                   '<h3 class="text-base font-black text-[#0F2557]">수업일별 출결 · 진도 · 과제 관리</h3>' +
                   '<p class="text-xs text-slate-500">날짜를 선택하면 해당 요일(' + curDay + '요일)의 모든 반이 표시됩니다.</p>' +
                 '</div>' +
-                '<div class="flex items-center gap-2">' +
+                '<div class="flex items-center gap-2 min-w-0">' +
                   '<input type="date" value="' + esc(state.selectedDate) + '" onchange="changeSelectedDate(this.value)" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" />' +
                 '</div>' +
               '</div>' +
@@ -889,26 +910,25 @@
               ) +
             '</div>' +
 
-            // 우측: 프랭클린 A/B/C 할 일 + 퇴원생 알림
             '<div class="space-y-4">' +
-              '<div class="card p-4">' +
+              '<div class="card p-4 overflow-hidden">' +
                 '<h3 class="text-sm font-black text-[#0F2557] mb-3">프랭클린 오늘의 우선순위 (A/B/C)</h3>' +
-                '<div class="flex gap-1.5 mb-3">' +
-                  '<select id="todo-priority" class="text-xs font-extrabold px-2 py-2 rounded-lg border border-slate-200 bg-slate-50">' +
+                '<div class="flex items-center gap-1.5 mb-3 min-w-0">' +
+                  '<select id="todo-priority" class="w-12 flex-shrink-0 text-xs font-extrabold px-1.5 py-2 rounded-lg border border-slate-200 bg-slate-50">' +
                     '<option value="A">A</option><option value="B">B</option><option value="C">C</option>' +
                   '</select>' +
-                  '<input id="todo-text" type="text" placeholder="오늘 처리할 핵심 업무..." class="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-200" onkeydown="if(event.key===\'Enter\')addTodoItem()" />' +
-                  '<button onclick="addTodoItem()" class="px-3 py-2 rounded-lg bg-[#0F2557] text-white text-xs font-bold cursor-pointer">추가</button>' +
+                  '<input id="todo-text" type="text" placeholder="오늘 처리할 핵심 업무..." class="flex-1 min-w-0 text-xs px-2.5 py-2 rounded-lg border border-slate-200" onkeydown="if(event.key===\'Enter\')addTodoItem()" />' +
+                  '<button onclick="addTodoItem()" class="flex-shrink-0 whitespace-nowrap px-3 py-2 rounded-lg bg-[#0F2557] text-white text-xs font-bold cursor-pointer">추가</button>' +
                 '</div>' +
                 '<div class="space-y-2">' +
                   state.todos.map((td) =>
                     '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">' +
                       '<label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">' +
-                        '<input type="checkbox" ' + (td.done ? 'checked' : '') + ' onchange="toggleTodoItem(\'' + td.id + '\')" class="rounded" />' +
-                        '<span class="px-1.5 py-0.5 rounded text-[10px] font-black ' + (td.priority === 'A' ? 'bg-rose-100 text-rose-700' : td.priority === 'B' ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-600') + '">' + td.priority + '</span>' +
+                        '<input type="checkbox" ' + (td.done ? 'checked' : '') + ' onchange="toggleTodoItem(\'' + td.id + '\')" class="rounded flex-shrink-0" />' +
+                        '<span class="px-1.5 py-0.5 rounded text-[10px] font-black flex-shrink-0 ' + (td.priority === 'A' ? 'bg-rose-100 text-rose-700' : td.priority === 'B' ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-600') + '">' + td.priority + '</span>' +
                         '<span class="text-xs font-semibold truncate ' + (td.done ? 'line-through text-slate-400' : 'text-slate-700') + '">' + esc(td.text) + '</span>' +
                       '</label>' +
-                      '<button onclick="deleteTodoItem(\'' + td.id + '\')" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1 cursor-pointer">✕</button>' +
+                      '<button onclick="deleteTodoItem(\'' + td.id + '\')" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1 flex-shrink-0 cursor-pointer">✕</button>' +
                     '</div>'
                   ).join('') +
                 '</div>' +
@@ -1109,7 +1129,7 @@
       showToast('학생 정보가 삭제되었습니다.');
     }
 
-    // 학생 등록/수정 4단계 모달 (양식01 전체 필드)
+    // 학생 등록/수정 4단계 모달 (양식01 전체 필드 — 아이패드 날짜칸 밀림 방지)
     function openStudentFormModal(studentId) {
       const st = studentId ? state.students.find((s) => s.id === studentId) : null;
       const f = st ? (st.form01 || {}) : {};
@@ -1138,7 +1158,6 @@
               '<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>' +
             '</div>' +
 
-            // 4단계 상단 탭 버튼 (입력값 유지)
             '<div class="px-5 pt-3 bg-slate-50 border-b border-slate-200 flex gap-1.5 overflow-x-auto">' +
               ['1. 기본·납부일', '2. 희망과목·목적', '3. 학습이력·성적', '4. 진단·반배정'].map((lb, idx) =>
                 '<button type="button" id="sf-tab-btn-' + idx + '" onclick="setStudentFormTab(' + idx + ')" class="px-3.5 py-2 rounded-t-xl text-xs font-extrabold whitespace-nowrap cursor-pointer ' +
@@ -1148,42 +1167,42 @@
             '</div>' +
 
             '<form id="student-form" onsubmit="saveStudentForm(event, \'' + (st ? st.id : '') + '\')" class="p-5 max-h-[70vh] overflow-y-auto text-xs space-y-4">' +
-              // 탭 0: 기본·납부일
+              // 탭 0: 기본·납부일 (각 셀 min-w-0 적용으로 상담일시·수업시작일·납부일 칸 겹침 완전 방지)
               '<div id="sf-panel-0" class="space-y-3">' +
-                '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">고객 번호</label><input name="customerNo" value="' + esc(st ? st.customerNo : 'K-' + new Date().getFullYear() + '-' + String(state.students.length + 1).padStart(3, '0')) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">상담일시</label><input type="date" name="consultDate" value="' + esc(st ? st.consultDate : todayISO()) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">수업시작일</label><input type="date" name="startDate" value="' + esc(st ? st.startDate : todayISO()) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">교습비 납부일 (매월)</label><input type="number" min="1" max="31" name="payDay" value="' + esc(st ? st.payDay : new Date().getDate()) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-[#0F2557]" /></div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">고객 번호</label><input name="customerNo" value="' + esc(st ? st.customerNo : 'K-' + new Date().getFullYear() + '-' + String(state.students.length + 1).padStart(3, '0')) + '" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 bg-white" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">상담일시</label><input type="date" name="consultDate" value="' + esc(st ? st.consultDate : todayISO()) + '" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">수업시작일</label><input type="date" name="startDate" value="' + esc(st ? st.startDate : todayISO()) + '" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">교습비 납부일 (매월)</label><input type="number" min="1" max="31" name="payDay" value="' + esc(st ? st.payDay : new Date().getDate()) + '" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 font-bold text-[#0F2557] bg-white" /></div>' +
                 '</div>' +
 
                 '<div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">' +
-                  '<div class="sm:col-span-2"><label class="font-bold text-slate-600 block mb-1">학생 성명 *</label><input required name="name" value="' + esc(st ? st.name : '') + '" placeholder="홍길동" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">학교명</label><input name="school" value="' + esc(st ? st.school : '') + '" placeholder="사천중" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">학년</label><input name="grade" value="' + esc(st ? st.grade : '중3') + '" placeholder="3학년" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">계열</label><select name="track" class="w-full px-3 py-2 rounded-lg border border-slate-200">' +
+                  '<div class="sm:col-span-2 min-w-0"><label class="font-bold text-slate-600 block mb-1">학생 성명 *</label><input required name="name" value="' + esc(st ? st.name : '') + '" placeholder="홍길동" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 font-bold" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">학교명</label><input name="school" value="' + esc(st ? st.school : '') + '" placeholder="사천중" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">학년</label><input name="grade" value="' + esc(st ? st.grade : '중3') + '" placeholder="3학년" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">계열</label><select name="track" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200">' +
                     ['이과계열', '문과계열', '미정'].map((tr) => '<option ' + ((st && st.track === tr) ? 'selected' : '') + '>' + tr + '</option>').join('') +
                   '</select></div>' +
                 '</div>' +
 
                 '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">학생 전화번호</label><input name="phone" value="' + esc(st ? st.phone : '') + '" placeholder="010-0000-0000" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">학부모1 연락처 *</label><input name="parentPhone" value="' + esc(st ? st.parentPhone : '') + '" placeholder="010-0000-0000" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">학부모1 관계</label><input name="parentRel" value="' + esc(st ? st.parentRel : '모') + '" placeholder="모 / 부" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">학생 전화번호</label><input name="phone" value="' + esc(st ? st.phone : '') + '" placeholder="010-0000-0000" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">학부모1 연락처 *</label><input name="parentPhone" value="' + esc(st ? st.parentPhone : '') + '" placeholder="010-0000-0000" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">학부모1 관계</label><input name="parentRel" value="' + esc(st ? st.parentRel : '모') + '" placeholder="모 / 부" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
                 '</div>' +
 
                 '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">학부모2 연락처</label><input name="parentPhone2" value="' + esc(st ? st.parentPhone2 : '') + '" placeholder="선택 입력" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">학부모2 관계</label><input name="parentRel2" value="' + esc(st ? st.parentRel2 : '') + '" placeholder="부 / 모" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">등록 상태</label><select name="status" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold">' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">학부모2 연락처</label><input name="parentPhone2" value="' + esc(st ? st.parentPhone2 : '') + '" placeholder="선택 입력" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">학부모2 관계</label><input name="parentRel2" value="' + esc(st ? st.parentRel2 : '') + '" placeholder="부 / 모" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">등록 상태</label><select name="status" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 font-bold">' +
                     ['재원', '상담대기', '휴원', '퇴원'].map((ss) => '<option ' + ((st && st.status === ss) ? 'selected' : '') + '>' + ss + '</option>').join('') +
                   '</select></div>' +
                 '</div>' +
 
                 '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">거주지</label><input name="address" value="' + esc(st ? st.address : '') + '" placeholder="경남 사천시 ..." class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">수강 과정 요약</label><input name="courseSummary" value="' + esc(st ? st.courseSummary : '') + '" placeholder="예: 중등수학 주3회 + 과학 주2회" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">월 교습비 (원)</label><input type="number" name="tuition" value="' + esc(st ? st.tuition : 270000) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-[#0F2557]" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">거주지</label><input name="address" value="' + esc(st ? st.address : '') + '" placeholder="경남 사천시 ..." class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">수강 과정 요약</label><input name="courseSummary" value="' + esc(st ? st.courseSummary : '') + '" placeholder="예: 중등수학 주3회 + 과학 주2회" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">월 교습비 (원)</label><input type="number" name="tuition" value="' + esc(st ? st.tuition : 270000) + '" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 font-bold text-[#0F2557]" /></div>' +
                 '</div>' +
               '</div>' +
 
@@ -1351,7 +1370,6 @@
       const html =
         '<div class="fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-3 sm:p-5 overflow-y-auto" onclick="if(event.target===this)closeModal()">' +
           '<div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-auto">' +
-            // 상단 액션 헤더 (모든 버튼 즉시 동작)
             '<div class="px-5 py-4 bg-[#0F2557] text-white flex flex-wrap items-center justify-between gap-2">' +
               '<div>' +
                 '<div class="flex items-center gap-2">' +
@@ -1370,7 +1388,6 @@
             '</div>' +
 
             '<div class="p-5 max-h-[75vh] overflow-y-auto space-y-5 text-xs">' +
-              // 연락처 & 공식 양식 출력 바
               '<div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">' +
                 '<div class="flex flex-wrap items-center gap-2">' +
                   '<span class="font-bold text-slate-600">학생: ' + esc(s.phone || '-') + '</span>' +
@@ -1389,15 +1406,14 @@
                 '</div>' +
               '</div>' +
 
-              // 정기·수시 중간 상담 기록 (즉시 입력·누적·삭제)
               '<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/40">' +
                 '<h4 class="text-sm font-black text-[#0F2557] mb-2.5">정기 · 수시 상담 기록 (양식01 인쇄 자동 연동)</h4>' +
                 '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">' +
-                  '<input id="cl-date" type="date" value="' + todayISO() + '" class="sm:col-span-3 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
-                  '<select id="cl-target" class="sm:col-span-2 px-2.5 py-2 rounded-lg border border-slate-200 bg-white font-bold">' +
+                  '<input id="cl-date" type="date" value="' + todayISO() + '" class="sm:col-span-3 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
+                  '<select id="cl-target" class="sm:col-span-2 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white font-bold">' +
                     '<option>학부모</option><option>학생</option><option>학부모+학생</option>' +
                   '</select>' +
-                  '<input id="cl-content" type="text" placeholder="중간 상담 내용 및 합의 사항 입력..." class="sm:col-span-5 px-3 py-2 rounded-lg border border-slate-200 bg-white" />' +
+                  '<input id="cl-content" type="text" placeholder="중간 상담 내용 및 합의 사항 입력..." class="sm:col-span-5 min-w-0 px-3 py-2 rounded-lg border border-slate-200 bg-white" />' +
                   '<button type="button" onclick="addStudentConsultLog(\'' + s.id + '\')" class="sm:col-span-2 py-2 rounded-lg bg-[#0F2557] text-white font-bold cursor-pointer">상담 저장</button>' +
                 '</div>' +
                 '<div class="space-y-1.5 max-h-40 overflow-y-auto">' +
@@ -1413,7 +1429,6 @@
                 '</div>' +
               '</div>' +
 
-              // 성적 관리
               '<div class="p-4 rounded-xl border border-slate-200">' +
                 '<h4 class="text-sm font-black text-[#0F2557] mb-2.5">내신 · 모의고사 성적 관리</h4>' +
                 '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">' +
@@ -1437,7 +1452,6 @@
                 '</div>' +
               '</div>' +
 
-              // 등록 후 종합 관리 (진학 목표)
               '<div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60">' +
                 '<div class="flex items-center justify-between mb-2">' +
                   '<h4 class="text-sm font-black text-[#0F2557]">등록 후 종합 관리 및 진학 목표</h4>' +
@@ -1450,7 +1464,6 @@
                 '</div>' +
               '</div>' +
 
-              // 누적 수업 기록
               '<div class="p-4 rounded-xl border border-slate-200">' +
                 '<h4 class="text-sm font-black text-[#0F2557] mb-2">누적 수업 출결 · 진도 기록</h4>' +
                 '<div class="space-y-1.5 max-h-40 overflow-y-auto">' +
@@ -1541,7 +1554,6 @@
 
       return (
         '<div class="space-y-5">' +
-          // 상단 헤더 카드
           '<div class="card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">' +
             '<div>' +
               '<h2 class="text-lg font-black text-[#0F2557]">주간 반편성표 (동시간대 중복 개설 허용)</h2>' +
@@ -1556,7 +1568,6 @@
             '</div>' +
           '</div>' +
 
-          // 7열 요일별 카드 그리드 (아이패드 가로/세로 모두 월~일 한 줄 고정, 밀림·잘림 없음)
           '<div class="timetable-7col">' +
             DAYS_KR.map((day) => {
               const isWeekend = day === '토' || day === '일';
@@ -1600,7 +1611,6 @@
             }).join('') +
           '</div>' +
 
-          // 반별 주교재·부교재·문제집 통합 현황판
           '<div class="card overflow-hidden">' +
             '<div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
               '<div>' +
@@ -1813,7 +1823,6 @@
 
       return (
         '<div class="space-y-5">' +
-          // 1) 수납통장 계좌 관리
           '<div class="card p-5">' +
             '<div class="flex flex-wrap items-center justify-between gap-2 mb-3">' +
               '<h2 class="text-base font-black text-[#0F2557]">학원 수납통장 계좌 관리</h2>' +
@@ -1839,19 +1848,17 @@
             '</div>' +
           '</div>' +
 
-          // 2) 월별 자동 교습비 청구 확인판
           '<div class="card overflow-hidden">' +
             '<div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
               '<div>' +
                 '<h3 class="text-base font-black text-[#0F2557]">월별 자동 교습비 청구 확인판</h3>' +
                 '<p class="text-xs text-slate-500">납부일 순으로 정렬되며 수납완료 시 금전출납부에 자동 반영됩니다.</p>' +
               '</div>' +
-              '<input type="month" value="' + esc(state.billingYM) + '" onchange="changeBillingYM(this.value)" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" />' +
+              '<div class="min-w-0"><input type="month" value="' + esc(state.billingYM) + '" onchange="changeBillingYM(this.value)" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" /></div>' +
             '</div>' +
             renderBillingTableHTML(billingRows, state.billingYM) +
           '</div>' +
 
-          // 3) 수강 내용별 공식 교습비 현황표 (15개 항목)
           '<div class="card overflow-hidden">' +
             '<div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
               '<h3 class="text-base font-black text-[#0F2557]">수강 내용별 교습비 현황표</h3>' +
@@ -1884,7 +1891,6 @@
             '</div>' +
           '</div>' +
 
-          // 4) 교습비 반환기준 표 & 실시간 반환 계산기
           '<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">' +
             '<div class="lg:col-span-2 card p-5">' +
               '<h3 class="text-base font-black text-[#0F2557] mb-3">법정 교습비 반환기준 (학원법 시행령 제18조)</h3>' +
@@ -2141,7 +2147,7 @@
       if (state.auditSubTab === 'roster') body = renderAuditRoster();
       else if (state.auditSubTab === 'ledger') body = renderAuditLedger();
       else if (state.auditSubTab === 'receipt') body = renderAuditReceipt();
-      else body = '<div class="card overflow-hidden"><div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-black text-base text-[#0F2557]">월별 교습비 청구 확인</h3><input type="month" value="' + esc(state.billingYM) + '" onchange="changeBillingYM(this.value)" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200" /></div>' + renderBillingTableHTML(getBillingAlertsForMonth(state.billingYM), state.billingYM) + '</div>';
+      else body = '<div class="card overflow-hidden"><div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-black text-base text-[#0F2557]">월별 교습비 청구 확인</h3><div class="min-w-0"><input type="month" value="' + esc(state.billingYM) + '" onchange="changeBillingYM(this.value)" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200" /></div></div>' + renderBillingTableHTML(getBillingAlertsForMonth(state.billingYM), state.billingYM) + '</div>';
 
       return (
         '<div class="space-y-4">' +
@@ -2221,11 +2227,11 @@
               '<button onclick="printAuditLedger()" class="px-4 py-2 rounded-xl bg-[#0F2557] text-white text-xs font-bold cursor-pointer">🖨 출납일지 A4 인쇄</button>' +
             '</div>' +
             '<form onsubmit="addLedgerEntry(event)" class="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-12 gap-2 text-xs">' +
-              '<input type="date" name="date" value="' + todayISO() + '" class="sm:col-span-2 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
-              '<select name="type" class="sm:col-span-2 px-2.5 py-2 rounded-lg border border-slate-200 bg-white font-bold"><option value="수입">수입 (+)</option><option value="지출">지출 (-)</option></select>' +
-              '<input name="category" placeholder="항목(교습비/임대료)" required class="sm:col-span-2 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
-              '<input name="desc" placeholder="적요 및 상세 내역" required class="sm:col-span-3 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
-              '<input type="number" name="amount" placeholder="금액(원)" required class="sm:col-span-2 px-2.5 py-2 rounded-lg border border-slate-200 bg-white font-bold" />' +
+              '<input type="date" name="date" value="' + todayISO() + '" class="sm:col-span-2 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
+              '<select name="type" class="sm:col-span-2 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white font-bold"><option value="수입">수입 (+)</option><option value="지출">지출 (-)</option></select>' +
+              '<input name="category" placeholder="항목(교습비/임대료)" required class="sm:col-span-2 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
+              '<input name="desc" placeholder="적요 및 상세 내역" required class="sm:col-span-3 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />' +
+              '<input type="number" name="amount" placeholder="금액(원)" required class="sm:col-span-2 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white font-bold" />' +
               '<button type="submit" class="sm:col-span-1 py-2 rounded-lg bg-[#0F2557] text-white font-bold cursor-pointer">등록</button>' +
             '</form>' +
             '<div class="overflow-x-auto">' +
@@ -2338,7 +2344,7 @@
         '<div class="card p-5 space-y-4">' +
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
             '<div class="flex flex-wrap items-center gap-2">' +
-              '<input type="month" value="' + esc(state.billingYM) + '" onchange="changeBillingYM(this.value)" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" />' +
+              '<div class="min-w-0"><input type="month" value="' + esc(state.billingYM) + '" onchange="changeBillingYM(this.value)" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" /></div>' +
               '<select onchange="selectReceiptId(this.value)" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-white">' +
                 list.map((r) => '<option value="' + esc(r.receiptNo) + '" ' + (selected && selected.receiptNo === r.receiptNo ? 'selected' : '') + '>' + esc(r.receiptNo) + ' | ' + esc(r.name) + ' (' + fmtMoney(r.amount) + ')</option>').join('') +
               '</select>' +
@@ -2391,7 +2397,6 @@
             '</div>' +
           '</div>' +
 
-          // 색상 범례
           '<div class="flex flex-wrap items-center gap-2 px-1">' +
             EVENT_COLORS.map((c) =>
               '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">' +
@@ -2400,7 +2405,6 @@
             ).join('') +
           '</div>' +
 
-          // 달력 그리드 (일요일 빨강, 토요일 파랑)
           '<div class="card p-3 sm:p-4">' +
             '<div class="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-black">' +
               ['일', '월', '화', '수', '목', '금', '토'].map((w, idx) =>
@@ -2432,7 +2436,6 @@
             '</div>' +
           '</div>' +
 
-          // 이번 달 일정 목록 (수정/삭제)
           '<div class="card p-4">' +
             '<h3 class="text-sm font-black text-[#0F2557] mb-2.5">' + y + '년 ' + m + '월 등록된 일정 목록</h3>' +
             '<div class="space-y-2">' +
@@ -2492,9 +2495,10 @@
                   ).join('') +
                 '</div>' +
               '</div>' +
-              '<div class="grid grid-cols-2 gap-2">' +
-                '<div><label class="font-bold text-slate-600 block mb-1">날짜 *</label><input required type="date" name="date" value="' + esc(ev ? ev.date : (presetDate || todayISO())) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                '<div><label class="font-bold text-slate-600 block mb-1">시간</label><input name="time" value="' + esc(ev ? ev.time : '') + '" placeholder="예: 14:00 / 종일" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+              // 아이패드에서 날짜(type="date") 칸과 시간 칸이 겹치지 않도록 min-w-0 적용
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+                '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">날짜 *</label><input required type="date" name="date" value="' + esc(ev ? ev.date : (presetDate || todayISO())) + '" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" /></div>' +
+                '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">시간</label><input name="time" value="' + esc(ev ? ev.time : '') + '" placeholder="예: 14:00 / 종일" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 bg-white" /></div>' +
               '</div>' +
               '<div><label class="font-bold text-slate-600 block mb-1">일정 제목 *</label><input required name="title" value="' + esc(ev ? ev.title : '') + '" placeholder="예: 겨울방학 몰입 특강 개강" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" /></div>' +
               '<div><label class="font-bold text-slate-600 block mb-1">대상</label><input name="target" value="' + esc(ev ? ev.target : '전원') + '" placeholder="전원 / 중등부 / 고등부" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
@@ -2575,7 +2579,6 @@
       return (
         '<div class="space-y-5">' +
           '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' +
-            // 좌측: 학부모 알림·성장보고서 발송 센터 (사진/동영상 첨부)
             '<div class="card p-5 space-y-3.5">' +
               '<div>' +
                 '<div class="text-[11px] font-extrabold text-[#29ABE2]">PARENT NOTIFICATION & REPORT</div>' +
@@ -2598,7 +2601,6 @@
 
               '<textarea id="notify-textarea" rows="10" oninput="state.notifyState.message=this.value;saveState();" placeholder="상단 버튼을 누르면 학생 정보·수납계좌·진도·성적이 반영된 안내문이 자동 생성됩니다." class="w-full text-xs leading-relaxed p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white">' + esc(state.notifyState.message || '') + '</textarea>' +
 
-              // 사진/동영상 다중 첨부
               '<div class="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-2">' +
                 '<div class="flex items-center justify-between">' +
                   '<span class="text-xs font-bold text-slate-600">사진 · 동영상 첨부 (아이패드 공유 시 함께 전송)</span>' +
@@ -2630,7 +2632,6 @@
               '</div>' +
             '</div>' +
 
-            // 우측: 블로그 원고 · 학원 소식지 생성기
             '<div class="card p-5 space-y-3.5">' +
               '<div>' +
                 '<div class="text-[11px] font-extrabold text-[#C1272D]">BLOG & NEWSLETTER STUDIO</div>' +
@@ -2655,7 +2656,6 @@
             '</div>' +
           '</div>' +
 
-          // 학원 소식지·공지 아카이브
           '<div class="card p-5">' +
             '<h3 class="text-sm font-black text-[#0F2557] mb-3">학원 소식지 · 공지사항 아카이브</h3>' +
             '<div class="space-y-2.5">' +
@@ -2807,7 +2807,7 @@
     }
 
     // =========================================================================
-    // 12. [탭 8] 퇴원생 사후관리 (Alumni Care)
+    // 12. [탭 8] 퇴원생 사후관리 (Alumni Care — 아이패드 날짜칸 겹침/밀림 방지)
     // =========================================================================
     function renderAlumniTab() {
       const alumniList = state.students.filter((s) => s.status === '퇴원');
@@ -2830,33 +2830,33 @@
                 const al = s.alumni || { leaveDate: '', reason: '', possibility: '중', nextContact: '', logs: [] };
                 const due = al.nextContact && al.nextContact <= todayStr;
                 return (
-                  '<div class="card p-5 space-y-3.5 border-t-4 ' + (due ? 'border-t-rose-500' : 'border-t-[#0F2557]') + '">' +
+                  '<div class="card p-5 space-y-3.5 overflow-hidden border-t-4 ' + (due ? 'border-t-rose-500' : 'border-t-[#0F2557]') + '">' +
                     '<div class="flex items-start justify-between gap-2">' +
-                      '<div>' +
-                        '<div class="flex items-center gap-2">' +
+                      '<div class="min-w-0">' +
+                        '<div class="flex items-center gap-2 flex-wrap">' +
                           '<span class="text-base font-black text-[#0F2557]">' + esc(s.name) + '</span>' +
                           '<span class="text-xs text-slate-500 font-bold">' + esc(s.school) + ' ' + esc(s.grade) + '</span>' +
                           (due ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">연락 예정일 도래</span>' : '') +
                         '</div>' +
                         '<div class="text-xs text-slate-500 mt-0.5">학부모: ' + esc(s.parentPhone || '-') + ' | 퇴원일: ' + esc(al.leaveDate || '-') + '</div>' +
                       '</div>' +
-                      '<div class="flex items-center gap-1.5">' +
-                        '<button onclick="reEnrollStudent(\'' + s.id + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">재등록 복귀</button>' +
-                        '<button onclick="confirmDelete(\'' + esc(s.name) + ' 학생 기록을 영구 삭제하시겠습니까?\', function(){ deleteStudent(\'' + s.id + '\'); })" class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer">삭제</button>' +
+                      '<div class="flex items-center gap-1.5 flex-shrink-0">' +
+                        '<button onclick="reEnrollStudent(\'' + s.id + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold whitespace-nowrap cursor-pointer">재등록 복귀</button>' +
+                        '<button onclick="confirmDelete(\'' + esc(s.name) + ' 학생 기록을 영구 삭제하시겠습니까?\', function(){ deleteStudent(\'' + s.id + '\'); })" class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold whitespace-nowrap cursor-pointer">삭제</button>' +
                       '</div>' +
                     '</div>' +
 
-                    '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">' +
-                      '<div><label class="font-bold text-slate-500 block mb-1">재등록 가능성</label><select onchange="updateAlumniField(\'' + s.id + '\', \'possibility\', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold">' +
+                    // 아이패드 2열 카드 내부에서 3열 날짜칸이 좁아져 밀리지 않도록 sm:grid-cols-2 xl:grid-cols-3 + min-w-0 적용
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 text-xs">' +
+                      '<div class="min-w-0"><label class="font-bold text-slate-500 block mb-1">재등록 가능성</label><select onchange="updateAlumniField(\'' + s.id + '\', \'possibility\', this.value)" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 font-bold bg-white">' +
                         ['상', '중', '하'].map((p) => '<option ' + (al.possibility === p ? 'selected' : '') + '>' + p + '</option>').join('') +
                       '</select></div>' +
-                      '<div><label class="font-bold text-slate-500 block mb-1">퇴원일</label><input type="date" value="' + esc(al.leaveDate || '') + '" onchange="updateAlumniField(\'' + s.id + '\', \'leaveDate\', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200" /></div>' +
-                      '<div><label class="font-bold text-slate-500 block mb-1">다음 연락 예정일</label><input type="date" value="' + esc(al.nextContact || '') + '" onchange="updateAlumniField(\'' + s.id + '\', \'nextContact\', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-rose-700" /></div>' +
+                      '<div class="min-w-0"><label class="font-bold text-slate-500 block mb-1">퇴원일</label><input type="date" value="' + esc(al.leaveDate || '') + '" onchange="updateAlumniField(\'' + s.id + '\', \'leaveDate\', this.value)" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 bg-white" /></div>' +
+                      '<div class="min-w-0 sm:col-span-2 xl:col-span-1"><label class="font-bold text-slate-500 block mb-1">다음 연락 예정일</label><input type="date" value="' + esc(al.nextContact || '') + '" onchange="updateAlumniField(\'' + s.id + '\', \'nextContact\', this.value)" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 font-bold text-rose-700 bg-white" /></div>' +
                     '</div>' +
 
-                    '<div class="text-xs"><label class="font-bold text-slate-500 block mb-1">퇴원 사유</label><input type="text" value="' + esc(al.reason || '') + '" onchange="updateAlumniField(\'' + s.id + '\', \'reason\', this.value)" placeholder="퇴원 사유 기록..." class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                    '<div class="text-xs min-w-0"><label class="font-bold text-slate-500 block mb-1">퇴원 사유</label><input type="text" value="' + esc(al.reason || '') + '" onchange="updateAlumniField(\'' + s.id + '\', \'reason\', this.value)" placeholder="퇴원 사유 기록..." class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
 
-                    // 원터치 안부/응원/특강 3종 템플릿
                     '<div class="flex flex-wrap gap-1.5">' +
                       '<button onclick="copyAlumniMsg(\'' + s.id + '\', \'hello\')" class="px-2.5 py-1.5 rounded-lg bg-[#FEE500] text-[#191919] text-[11px] font-bold cursor-pointer">💛 안부 카톡</button>' +
                       '<button onclick="copyAlumniMsg(\'' + s.id + '\', \'exam\')" class="px-2.5 py-1.5 rounded-lg bg-sky-100 text-sky-800 text-[11px] font-bold cursor-pointer">📝 시험 응원</button>' +
@@ -2865,17 +2865,16 @@
                       '<button onclick="openSMS(\'' + esc(s.parentPhone) + '\')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">💬 문자</button>' +
                     '</div>' +
 
-                    // 사후관리 타임라인
                     '<div class="pt-2 border-t border-slate-100 space-y-2 text-xs">' +
-                      '<div class="flex gap-1.5">' +
-                        '<input id="al-note-' + s.id + '" type="text" placeholder="사후관리 연락 및 반응 기록..." class="flex-1 px-3 py-1.5 rounded-lg border border-slate-200" />' +
-                        '<button onclick="addAlumniLog(\'' + s.id + '\')" class="px-3 py-1.5 rounded-lg bg-[#0F2557] text-white font-bold cursor-pointer">기록</button>' +
+                      '<div class="flex items-center gap-1.5 min-w-0">' +
+                        '<input id="al-note-' + s.id + '" type="text" placeholder="사후관리 연락 및 반응 기록..." class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200" />' +
+                        '<button onclick="addAlumniLog(\'' + s.id + '\')" class="flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-[#0F2557] text-white font-bold cursor-pointer">기록</button>' +
                       '</div>' +
                       '<div class="space-y-1 max-h-28 overflow-y-auto">' +
                         (al.logs || []).map((lg) =>
                           '<div class="p-2 rounded-lg bg-slate-50 flex items-center justify-between gap-2">' +
-                            '<span><strong class="text-[#0F2557]">[' + esc(lg.date) + ']</strong> ' + esc(lg.note) + '</span>' +
-                            '<button onclick="deleteAlumniLog(\'' + s.id + '\', \'' + lg.id + '\')" class="text-slate-400 hover:text-rose-600 font-bold cursor-pointer">✕</button>' +
+                            '<span class="min-w-0 break-words"><strong class="text-[#0F2557]">[' + esc(lg.date) + ']</strong> ' + esc(lg.note) + '</span>' +
+                            '<button onclick="deleteAlumniLog(\'' + s.id + '\', \'' + lg.id + '\')" class="text-slate-400 hover:text-rose-600 font-bold flex-shrink-0 cursor-pointer">✕</button>' +
                           '</div>'
                         ).join('') +
                       '</div>' +
@@ -3125,7 +3124,6 @@
       showToast('문서 파일이 저장되었습니다.');
     }
 
-    // 각종 문서별 인쇄 빌더
     function printForm01(studentId) {
       const s = state.students.find((x) => x.id === studentId);
       if (!s) return;
@@ -3328,8 +3326,6 @@
     }
 
     // =========================================================================
-    // 15. 세련된 프리미엄 아이패드 홈 화면 앱 아이콘 (홈버튼) 자동 생성
-    // =========================================================================
     // 15. 세련된 프리미엄 아이패드 홈 화면 앱 아이콘 (KAIST · 흰 배경 제거 · 4종 선택)
     // =========================================================================
     const PWA_ICON_STYLES = [
@@ -3349,7 +3345,6 @@
 
       const theme = styleId || 'royal-navy';
 
-      // 1) 테마별 배경 (흰색 박스 없음)
       const bgGrad = ctx.createLinearGradient(0, 0, size, size);
       if (theme === 'midnight-gold') {
         bgGrad.addColorStop(0, '#070B18');
@@ -3371,7 +3366,6 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, size, size);
 
-      // 2) 테마별 은은한 빛/링 디테일
       if (theme === 'midnight-gold') {
         ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
         ctx.lineWidth = 4;
@@ -3409,13 +3403,11 @@
         ctx.stroke();
       }
 
-      // 3) 흰색 박스 없이 배경 위에 바로 떠 있는 기하학 브랜드 심볼 (입체 그림자 적용)
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
       ctx.shadowBlur = 22;
       ctx.shadowOffsetY = 10;
 
-      // 보라색 기울어진 막대
       ctx.save();
       ctx.translate(182, 180);
       ctx.rotate((11 * Math.PI) / 180);
@@ -3427,7 +3419,6 @@
       ctx.fill();
       ctx.restore();
 
-      // 연두 삼각형
       const triGrad = ctx.createLinearGradient(250, 92, 345, 152);
       triGrad.addColorStop(0, '#D9F99D');
       triGrad.addColorStop(1, '#84CC16');
@@ -3439,7 +3430,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 연두 그라데이션 원형
       const gGrad = ctx.createRadialGradient(284, 200, 8, 298, 214, 54);
       gGrad.addColorStop(0, '#D9F99D');
       gGrad.addColorStop(1, '#65A30D');
@@ -3449,7 +3439,6 @@
       ctx.fill();
       ctx.restore();
 
-      // 4) 영문 'KAIST' 타이포그래피
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
       ctx.shadowBlur = 12;
@@ -3461,7 +3450,6 @@
       ctx.fillText('KAIST', size / 2, 348);
       ctx.restore();
 
-      // 5) 하단 서브 배지 ('MATH · SCIENCE')
       if (theme === 'midnight-gold') {
         const gPill = ctx.createLinearGradient(118, 405, 394, 455);
         gPill.addColorStop(0, '#D97706');
@@ -3527,7 +3515,6 @@
       } catch (e) {}
     }
 
-    // 앱 초기화 및 실행
     window.onload = function () {
       if (window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) {
         document.documentElement.classList.add('is-standalone');
