@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="KAIST학원" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
   <link id="apple-touch-icon-167" rel="apple-touch-icon" sizes="167x167" href="" />
@@ -17,8 +17,8 @@
   <style>
     * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #FFFFFF; color: #1E293B; -webkit-tap-highlight-color: transparent; }
-    .safe-top-header { background-color: #0F2557; opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
-    .safe-top-sidebar { padding-top: 0.875rem; }
+    .safe-top-header { background: linear-gradient(135deg, #071433 0%, #0F2557 52%, #19387d 100%); opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .safe-top-sidebar { padding-top: 1.5rem; }
     .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 1rem; box-shadow: 0 1px 3px rgba(15, 37, 87, 0.04); }
     .timetable-7col { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.5rem; }
     @media (min-width: 768px) {
@@ -76,16 +76,9 @@
 
     <!-- 우측 메인 워크스페이스 -->
     <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-      <!-- 딥 네이비 그라데이션 브랜드 로고 헤더 -->
-      <header class="relative flex-shrink-0 z-30 safe-top-header bg-[#0F2557] bg-gradient-to-r from-[#0B1D47] via-[#0F2557] to-[#173578] text-white shadow-md overflow-hidden border-b border-white/10">
-        <!-- 좌측 하단 동심원 워터마크 -->
-        <svg class="absolute -left-10 -bottom-12 w-48 h-48 opacity-15 pointer-events-none" viewBox="0 0 200 200" fill="none">
-          <circle cx="100" cy="100" r="90" stroke="#38BDF8" stroke-width="2" />
-          <circle cx="100" cy="100" r="68" stroke="#FFFFFF" stroke-width="1.5" />
-          <circle cx="100" cy="100" r="46" stroke="#38BDF8" stroke-width="1.5" />
-        </svg>
-
-        <div class="relative px-4 sm:px-6 pt-4 pb-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- 상단 딥 네이비 브랜드 헤더 -->
+      <header class="relative flex-shrink-0 z-30 safe-top-header text-white shadow-sm">
+        <div class="relative px-4 sm:px-6 pt-5 pb-3.5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <!-- 모바일 메뉴 버튼 -->
             <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer" aria-label="메뉴 열기">
@@ -93,7 +86,7 @@
             </button>
 
             <!-- 로고 기하학 심볼 -->
-            <div class="w-11 h-11 rounded-xl bg-white shadow-md flex items-center justify-center flex-shrink-0 p-1.5">
+            <div class="w-11 h-11 rounded-xl bg-white shadow-xs flex items-center justify-center flex-shrink-0 p-1.5">
               <svg viewBox="0 0 60 60" class="w-full h-full">
                 <rect x="6" y="10" width="13" height="38" rx="3" fill="#B17ACC" transform="rotate(10 12 29)" />
                 <polygon points="38,5 24,18 52,18" fill="#8CC63F" />
@@ -123,7 +116,7 @@
           <!-- 우측: 학기/방학 모드 스위처 + 신규 등록 -->
           <div class="flex items-center gap-2 flex-wrap">
             <div id="header-mode-switch" class="flex items-center bg-white/10 p-1 rounded-xl border border-white/15"></div>
-            <button onclick="openStudentFormModal()" class="px-3.5 py-2 rounded-xl bg-[#29ABE2] hover:bg-[#1e96ca] text-white text-xs font-extrabold shadow-sm transition cursor-pointer">
+            <button onclick="openStudentFormModal()" class="px-3.5 py-2 rounded-xl bg-[#29ABE2] hover:bg-[#1f95c7] text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
               + 신규 상담·원생 등록
             </button>
           </div>
@@ -683,7 +676,7 @@
           (state.scheduleMode === 'semester' ? 'bg-white text-[#0F2557] shadow-xs' : 'text-sky-100 hover:text-white') +
           '">학기중 정규</button>' +
           '<button onclick="setScheduleMode(\'vacation\')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ' +
-          (state.scheduleMode === 'vacation' ? 'bg-[#8CC63F] text-[#0F2557] shadow-xs' : 'text-sky-100 hover:text-white') +
+          (state.scheduleMode === 'vacation' ? 'bg-[#29ABE2] text-white shadow-xs' : 'text-sky-100 hover:text-white') +
           '">방학중 특강</button>';
       }
     }
