@@ -2,10 +2,10 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="카이스트학원" />
   <meta name="theme-color" content="#0F2557" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
@@ -18,17 +18,23 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <style>
     * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    html { margin: 0; padding: 0; background-color: #0F2557; }
-    body { margin: 0; padding: 0; background-color: #F4F6FA; color: #1E293B; -webkit-tap-highlight-color: transparent; }
-    .safe-top-header { padding-top: env(safe-area-inset-top, 0px); background-color: #0F2557; }
-    .safe-top-sidebar { padding-top: calc(0.875rem + env(safe-area-inset-top, 0px)); }
-    #ipad-top-bar-shield { height: env(safe-area-inset-top, 0px); background: #0F2557; position: fixed; top: 0; left: 0; right: 0; z-index: 45; pointer-events: none; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #F4F6FA; color: #1E293B; -webkit-tap-highlight-color: transparent; }
+    .safe-top-header { background-color: #0F2557; opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .safe-top-sidebar { padding-top: 0.875rem; }
+    #ipad-top-bar-shield { display: none; }
     .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 1rem; box-shadow: 0 1px 3px rgba(15, 37, 87, 0.04); }
+    .timetable-7col { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.5rem; }
+    @media (min-width: 768px) {
+      .timetable-7col { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.375rem; }
+    }
+    @media (min-width: 1280px) {
+      .timetable-7col { gap: 0.625rem; }
+    }
     .receipt-pair-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; position: relative; break-inside: avoid; page-break-inside: avoid; }
     .receipt-pair-divider { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1.5px dashed #94A3B8; pointer-events: none; }
     #print-area { display: none; }
     @media print {
-      html, body { background: #FFFFFF !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      html, body { height: auto !important; overflow: visible !important; background: #FFFFFF !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       #app-shell, #modal-container, #toast-box, #mobile-overlay, #ipad-top-bar-shield { display: none !important; }
       #print-area { display: block !important; width: 100%; padding: 0; margin: 0; color: #000; }
       .receipt-pair-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 14px !important; break-inside: avoid !important; page-break-inside: avoid !important; }
@@ -36,7 +42,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen">
+<body class="h-full overflow-hidden">
   <!-- 아이패드 상단 상태바 뒤 불투명 딥네이비 실드 -->
   <div id="ipad-top-bar-shield"></div>
 
@@ -47,9 +53,9 @@
   <div id="toast-box" class="fixed top-4 right-4 z-[90] pointer-events-none flex flex-col gap-2"></div>
 
   <!-- 메인 앱 셸 -->
-  <div id="app-shell" class="min-h-screen flex bg-[#F4F6FA]">
+  <div id="app-shell" class="h-screen h-[100dvh] flex bg-[#F4F6FA] overflow-hidden">
     <!-- 좌측 고정 사이드바 (260px) -->
-    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[260px] bg-white border-r border-slate-200 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-lg lg:shadow-none">
+    <aside id="sidebar" class="fixed lg:static top-0 left-0 z-50 h-full w-[260px] flex-shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-lg lg:shadow-none">
       <div class="flex flex-col min-h-0 flex-1">
         <!-- 대표 수납계좌 요약 박스 -->
         <div id="sidebar-account-box" class="safe-top-sidebar px-4 pb-3.5 border-b border-slate-200 bg-slate-50/70"></div>
@@ -75,9 +81,9 @@
     </aside>
 
     <!-- 우측 메인 워크스페이스 -->
-    <div class="flex-1 flex flex-col min-w-0">
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
       <!-- 딥 네이비 그라데이션 브랜드 로고 헤더 -->
-      <header class="sticky top-0 z-30 safe-top-header bg-gradient-to-r from-[#0B1D47] via-[#0F2557] to-[#173578] text-white shadow-md overflow-hidden border-b border-white/10">
+      <header class="flex-shrink-0 z-30 safe-top-header bg-[#0F2557] bg-gradient-to-r from-[#0B1D47] via-[#0F2557] to-[#173578] text-white shadow-md overflow-hidden border-b border-white/10">
         <!-- 좌측 하단 동심원 워터마크 -->
         <svg class="absolute -left-10 -bottom-12 w-48 h-48 opacity-15 pointer-events-none" viewBox="0 0 200 200" fill="none">
           <circle cx="100" cy="100" r="90" stroke="#38BDF8" stroke-width="2" />
@@ -131,7 +137,7 @@
       </header>
 
       <!-- 메인 콘텐츠 영역 -->
-      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto"></main>
+      <main id="main-content" class="flex-1 overflow-y-auto p-3 sm:p-5 max-w-[1440px] w-full mx-auto" style="-webkit-overflow-scrolling: touch;"></main>
     </div>
   </div>
 
@@ -298,6 +304,7 @@
           directorPhone: '010-7374-5738',
           website: 'gachisolution.kr',
           address: '경남 사천시 사천읍 (카이스트 수학과학 전문학원)',
+          iconStyle: 'royal-navy',
           accounts: [
             { id: 'ACC-1', bank: '농협은행', number: '301-0123-4567-81', holder: '카이스트수학과학전문학원', primary: true },
             { id: 'ACC-2', bank: '경남은행', number: '207-0012-9876-01', holder: '카이스트수학과학전문학원', primary: false }
@@ -527,6 +534,7 @@
       if (!raw || typeof raw !== 'object') return base;
       const merged = Object.assign({}, base, raw);
       if (!merged.academy) merged.academy = base.academy;
+      if (!merged.academy.iconStyle) merged.academy.iconStyle = 'royal-navy';
       if (!Array.isArray(merged.academy.accounts) || merged.academy.accounts.length === 0) {
         merged.academy.accounts = base.academy.accounts;
       }
@@ -615,6 +623,8 @@
       saveState();
       toggleMobileSidebar(false);
       render();
+      const mainEl = document.getElementById('main-content');
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
@@ -1559,39 +1569,39 @@
             '</div>' +
           '</div>' +
 
-          // 7열 요일별 카드 그리드 (아이패드에서 오른쪽으로 밀려 잘리지 않는 반응형 그리드)
-          '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3">' +
+          // 7열 요일별 카드 그리드 (아이패드 가로/세로 모두 월~일 한 줄 고정, 밀림·잘림 없음)
+          '<div class="timetable-7col">' +
             DAYS_KR.map((day) => {
               const isWeekend = day === '토' || day === '일';
               const dayClasses = clsList
                 .filter((c) => (c.days || []).includes(day))
                 .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
               return (
-                '<div class="rounded-2xl bg-white overflow-hidden flex flex-col border ' + (isWeekend ? 'border-[#29ABE2]' : 'border-slate-200') + ' shadow-xs">' +
-                  '<div class="py-2.5 px-3 text-center font-black text-sm text-white ' + (isWeekend ? 'bg-[#29ABE2]' : 'bg-[#0F2557]') + '">' +
+                '<div class="min-w-0 rounded-2xl bg-white overflow-hidden flex flex-col border ' + (isWeekend ? 'border-[#29ABE2]' : 'border-slate-200') + ' shadow-xs">' +
+                  '<div class="py-2 px-1 text-center font-black text-xs xl:text-sm text-white whitespace-nowrap ' + (isWeekend ? 'bg-[#29ABE2]' : 'bg-[#0F2557]') + '">' +
                     day + '요일 (' + dayClasses.length + ')' +
                   '</div>' +
-                  '<div class="p-2.5 space-y-2.5 flex-1 bg-slate-50/40">' +
+                  '<div class="p-1.5 xl:p-2 space-y-2 flex-1 bg-slate-50/40">' +
                     (dayClasses.length === 0
                       ? '<div class="text-[11px] text-slate-400 text-center py-6">개설 반 없음</div>'
                       : dayClasses.map((c) => {
                           const members = (c.studentIds || []).map((id) => state.students.find((s) => s.id === id)).filter(Boolean);
                           const isMath = c.subject === '수학';
                           return (
-                            '<div class="bg-white rounded-xl p-2.5 border border-slate-200 border-l-4 ' + (isMath ? 'border-l-[#0F2557]' : 'border-l-[#29ABE2]') + ' shadow-xs">' +
-                              '<div class="flex items-start justify-between gap-1">' +
-                                '<span class="text-xs font-black text-[#0F2557]">' + esc(c.time) + '</span>' +
-                                '<div class="flex items-center gap-1">' +
-                                  '<button onclick="openClassFormModal(\'' + c.id + '\')" title="반 수정" class="text-slate-400 hover:text-[#0F2557] text-xs cursor-pointer">✎</button>' +
-                                  '<button onclick="confirmDelete(\'' + esc(c.name) + ' 반을 삭제하시겠습니까?\', function(){ deleteClass(\'' + c.id + '\'); })" title="반 삭제" class="text-slate-400 hover:text-rose-600 text-xs cursor-pointer">✕</button>' +
+                            '<div class="min-w-0 bg-white rounded-xl p-2 border border-slate-200 border-l-4 ' + (isMath ? 'border-l-[#0F2557]' : 'border-l-[#29ABE2]') + ' shadow-xs">' +
+                              '<div class="flex items-start justify-between gap-0.5">' +
+                                '<span class="text-[10px] xl:text-xs font-black text-[#0F2557] tracking-tight break-all">' + esc(c.time) + '</span>' +
+                                '<div class="flex items-center gap-0.5 flex-shrink-0">' +
+                                  '<button onclick="openClassFormModal(\'' + c.id + '\')" title="반 수정" class="text-slate-400 hover:text-[#0F2557] text-[11px] cursor-pointer">✎</button>' +
+                                  '<button onclick="confirmDelete(\'' + esc(c.name) + ' 반을 삭제하시겠습니까?\', function(){ deleteClass(\'' + c.id + '\'); })" title="반 삭제" class="text-slate-400 hover:text-rose-600 text-[11px] cursor-pointer">✕</button>' +
                                 '</div>' +
                               '</div>' +
-                              '<div class="text-xs font-extrabold text-slate-800 mt-1 leading-snug">' + esc(c.name) + '</div>' +
-                              '<div class="mt-2 flex flex-wrap gap-1">' +
+                              '<div class="text-[11px] xl:text-xs font-extrabold text-slate-800 mt-1 leading-snug break-keep">' + esc(c.name) + '</div>' +
+                              '<div class="mt-1.5 flex flex-wrap gap-1">' +
                                 members.map((m) =>
-                                  '<button onclick="removeStudentFromClass(\'' + c.id + '\', \'' + m.id + '\')" title="클릭 시 배정 해제" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-[11px] font-bold text-slate-700 cursor-pointer">' + esc(m.name) + '</button>'
+                                  '<button onclick="removeStudentFromClass(\'' + c.id + '\', \'' + m.id + '\')" title="클릭 시 배정 해제" class="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-[10px] font-bold text-slate-700 cursor-pointer">' + esc(m.name) + '</button>'
                                 ).join('') +
-                                '<button onclick="openAssignStudentModal(\'' + c.id + '\')" class="px-2 py-0.5 rounded-md border border-[#29ABE2]/50 bg-sky-50 text-[#0284C7] text-[11px] font-extrabold cursor-pointer">+배정(' + members.length + '/' + (c.maxCap || 4) + ')</button>' +
+                                '<button onclick="openAssignStudentModal(\'' + c.id + '\')" class="px-1.5 py-0.5 rounded-md border border-[#29ABE2]/50 bg-sky-50 text-[#0284C7] text-[10px] font-extrabold cursor-pointer whitespace-nowrap">+배정(' + members.length + '/' + (c.maxCap || 4) + ')</button>' +
                               '</div>' +
                             '</div>'
                           );
@@ -2983,14 +2993,33 @@
 
     function openSettingsModal() {
       const a = state.academy;
+      const curStyle = a.iconStyle || 'royal-navy';
+      const iconCards = PWA_ICON_STYLES.map((st) => {
+        const previewUrl = generatePwaIconDataUrl(st.id);
+        const active = curStyle === st.id;
+        return (
+          '<button type="button" id="pwa-icon-opt-' + st.id + '" onclick="selectPwaIconStyle(\'' + st.id + '\')" class="p-2 rounded-xl border-2 text-center transition cursor-pointer ' +
+          (active ? 'border-[#29ABE2] bg-sky-50/70 ring-2 ring-[#29ABE2]/30' : 'border-slate-200 hover:border-slate-300 bg-white') +
+          '">' +
+            '<img src="' + previewUrl + '" alt="' + esc(st.label) + '" class="w-16 h-16 mx-auto rounded-2xl shadow-md" />' +
+            '<div class="text-[11px] font-extrabold text-[#0F2557] mt-1.5 leading-tight">' + esc(st.label) + '</div>' +
+          '</button>'
+        );
+      }).join('');
+
       const html =
-        '<div class="fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">' +
-          '<div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">' +
+        '<div class="fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeModal()">' +
+          '<div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto">' +
             '<div class="px-5 py-4 bg-[#0F2557] text-white flex items-center justify-between">' +
-              '<h3 class="font-black text-base">학원 기본정보 · 방학기간 설정</h3>' +
+              '<h3 class="font-black text-base">학원 기본정보 · 홈버튼 아이콘 설정</h3>' +
               '<button type="button" onclick="closeModal()" class="text-white/80 hover:text-white font-bold cursor-pointer">✕</button>' +
             '</div>' +
-            '<form onsubmit="saveAcademySettings(event)" class="p-5 space-y-3 text-xs">' +
+            '<form onsubmit="saveAcademySettings(event)" class="p-5 space-y-3 text-xs max-h-[80vh] overflow-y-auto">' +
+              '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200">' +
+                '<div class="font-extrabold text-[#0F2557] mb-1">홈 화면 앱 아이콘 (KAIST · 흰 배경 제거)</div>' +
+                '<div class="text-[11px] text-slate-500 mb-2.5">원하시는 디자인을 선택하신 뒤 Safari에서 \'홈 화면에 추가\'를 진행하세요.</div>' +
+                '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + iconCards + '</div>' +
+              '</div>' +
               '<div><label class="font-bold text-slate-600 block mb-1">학원명</label><input name="name" value="' + esc(a.name) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" /></div>' +
               '<div><label class="font-bold text-slate-600 block mb-1">교육청 학원등록번호</label><input name="regNo" value="' + esc(a.regNo) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
               '<div class="grid grid-cols-2 gap-2">' +
@@ -3314,103 +3343,204 @@
     // =========================================================================
     // 15. 세련된 프리미엄 아이패드 홈 화면 앱 아이콘 (홈버튼) 자동 생성
     // =========================================================================
-    function initPwaIcons() {
-      try {
-        const size = 512;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+    // 15. 세련된 프리미엄 아이패드 홈 화면 앱 아이콘 (KAIST · 흰 배경 제거 · 4종 선택)
+    // =========================================================================
+    const PWA_ICON_STYLES = [
+      { id: 'royal-navy', label: '딥 네이비 오비탈' },
+      { id: 'midnight-gold', label: '미드나잇 골드' },
+      { id: 'cyan-aurora', label: '시안 오로라' },
+      { id: 'obsidian-red', label: '옵시디언 레드' }
+    ];
 
-        // 1) 딥 로열 네이비 그라데이션 배경
-        const bgGrad = ctx.createLinearGradient(0, 0, size, size);
-        bgGrad.addColorStop(0, '#091636');
+    function generatePwaIconDataUrl(styleId) {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+
+      const theme = styleId || 'royal-navy';
+
+      // 1) 테마별 배경 (흰색 박스 없음)
+      const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+      if (theme === 'midnight-gold') {
+        bgGrad.addColorStop(0, '#070B18');
+        bgGrad.addColorStop(0.55, '#111C38');
+        bgGrad.addColorStop(1, '#1E2D54');
+      } else if (theme === 'cyan-aurora') {
+        bgGrad.addColorStop(0, '#091B45');
+        bgGrad.addColorStop(0.5, '#0E4A86');
+        bgGrad.addColorStop(1, '#0EA5E9');
+      } else if (theme === 'obsidian-red') {
+        bgGrad.addColorStop(0, '#0B0F19');
+        bgGrad.addColorStop(0.6, '#151E30');
+        bgGrad.addColorStop(1, '#232F46');
+      } else {
+        bgGrad.addColorStop(0, '#071433');
         bgGrad.addColorStop(0.55, '#0F2557');
         bgGrad.addColorStop(1, '#1B408F');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, size, size);
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, size, size);
 
-        // 2) 은은한 오비탈 링 장식
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      // 2) 테마별 은은한 빛/링 디테일
+      if (theme === 'midnight-gold') {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
         ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(size * 0.5, size * 0.42, 200, 0, Math.PI * 2);
+        drawRoundRect(ctx, 28, 28, size - 56, size - 56, 72);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        const glow = ctx.createRadialGradient(size / 2, 180, 10, size / 2, 180, 175);
+        glow.addColorStop(0, 'rgba(251, 191, 36, 0.18)');
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, size, size);
+      } else if (theme === 'cyan-aurora') {
+        const glow = ctx.createRadialGradient(size * 0.75, size * 0.2, 10, size * 0.75, size * 0.2, 260);
+        glow.addColorStop(0, 'rgba(125, 211, 252, 0.32)');
+        glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, size, size);
+      } else if (theme === 'obsidian-red') {
+        const glow = ctx.createRadialGradient(size / 2, 175, 10, size / 2, 175, 190);
+        glow.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+        glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, size, size);
+      } else {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(size * 0.5, 180, 150, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(size * 0.5, size * 0.42, 155, 0, Math.PI * 2);
+        ctx.arc(size * 0.5, 180, 112, 0, Math.PI * 2);
         ctx.stroke();
+      }
 
-        // 3) 중앙 화이트 글래스 엠블럼 카드
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-        ctx.shadowBlur = 24;
-        ctx.shadowOffsetY = 10;
-        drawRoundRect(ctx, 136, 72, 240, 210, 48);
+      // 3) 흰색 박스 없이 배경 위에 바로 떠 있는 기하학 브랜드 심볼 (입체 그림자 적용)
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+      ctx.shadowBlur = 22;
+      ctx.shadowOffsetY = 10;
+
+      // 보라색 기울어진 막대
+      ctx.save();
+      ctx.translate(182, 180);
+      ctx.rotate((11 * Math.PI) / 180);
+      const pGrad = ctx.createLinearGradient(0, -75, 0, 75);
+      pGrad.addColorStop(0, '#D8B4FE');
+      pGrad.addColorStop(1, '#A855F7');
+      ctx.fillStyle = pGrad;
+      drawRoundRect(ctx, -23, -72, 46, 144, 14);
+      ctx.fill();
+      ctx.restore();
+
+      // 연두 삼각형
+      const triGrad = ctx.createLinearGradient(250, 92, 345, 152);
+      triGrad.addColorStop(0, '#D9F99D');
+      triGrad.addColorStop(1, '#84CC16');
+      ctx.fillStyle = triGrad;
+      ctx.beginPath();
+      ctx.moveTo(298, 92);
+      ctx.lineTo(244, 148);
+      ctx.lineTo(352, 148);
+      ctx.closePath();
+      ctx.fill();
+
+      // 연두 그라데이션 원형
+      const gGrad = ctx.createRadialGradient(284, 200, 8, 298, 214, 54);
+      gGrad.addColorStop(0, '#D9F99D');
+      gGrad.addColorStop(1, '#65A30D');
+      ctx.fillStyle = gGrad;
+      ctx.beginPath();
+      ctx.arc(298, 214, 50, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 4) 영문 'KAIST' 타이포그래피
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = theme === 'midnight-gold' ? '#FEF3C7' : '#FFFFFF';
+      ctx.font = '900 84px Pretendard, -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KAIST', size / 2, 348);
+      ctx.restore();
+
+      // 5) 하단 서브 배지 ('MATH · SCIENCE')
+      if (theme === 'midnight-gold') {
+        const gPill = ctx.createLinearGradient(118, 405, 394, 455);
+        gPill.addColorStop(0, '#D97706');
+        gPill.addColorStop(1, '#FBBF24');
+        ctx.fillStyle = gPill;
+        drawRoundRect(ctx, 118, 406, 276, 48, 24);
+        ctx.fill();
+        ctx.fillStyle = '#0B1120';
+      } else if (theme === 'obsidian-red') {
+        ctx.fillStyle = '#C1272D';
+        drawRoundRect(ctx, 118, 406, 276, 48, 24);
+        ctx.fill();
         ctx.fillStyle = '#FFFFFF';
+      } else if (theme === 'cyan-aurora') {
+        ctx.fillStyle = 'rgba(9, 27, 69, 0.55)';
+        drawRoundRect(ctx, 118, 406, 276, 48, 24);
         ctx.fill();
-        ctx.restore();
-
-        // 4) 기하학 브랜드 심볼 (보라 직사각 + 연두 삼각 + 원형)
-        ctx.save();
-        ctx.translate(198, 178);
-        ctx.rotate((10 * Math.PI) / 180);
-        const pGrad = ctx.createLinearGradient(0, -65, 0, 65);
-        pGrad.addColorStop(0, '#C084FC');
-        pGrad.addColorStop(1, '#9333EA');
-        ctx.fillStyle = pGrad;
-        drawRoundRect(ctx, -20, -64, 40, 128, 12);
-        ctx.fill();
-        ctx.restore();
-
-        // 연두 삼각형
-        ctx.fillStyle = '#84CC16';
-        ctx.beginPath();
-        ctx.moveTo(294, 102);
-        ctx.lineTo(246, 150);
-        ctx.lineTo(342, 150);
-        ctx.closePath();
-        ctx.fill();
-
-        // 연두 그라데이션 원형
-        const gGrad = ctx.createRadialGradient(284, 198, 8, 294, 210, 48);
-        gGrad.addColorStop(0, '#BEF264');
-        gGrad.addColorStop(1, '#65A30D');
-        ctx.fillStyle = gGrad;
-        ctx.beginPath();
-        ctx.arc(294, 210, 44, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 5) 하단 타이틀 '카이스트' + '수학 · 과학' 시안 캡슐 배지
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = '900 60px Pretendard, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('카이스트', size / 2, 354);
-
-        const pillGrad = ctx.createLinearGradient(130, 400, 382, 456);
-        pillGrad.addColorStop(0, '#0284C7');
-        pillGrad.addColorStop(1, '#38BDF8');
-        ctx.fillStyle = pillGrad;
-        drawRoundRect(ctx, 130, 404, 252, 54, 27);
+      } else {
+        const cPill = ctx.createLinearGradient(118, 406, 394, 454);
+        cPill.addColorStop(0, '#0284C7');
+        cPill.addColorStop(1, '#38BDF8');
+        ctx.fillStyle = cPill;
+        drawRoundRect(ctx, 118, 406, 276, 48, 24);
         ctx.fill();
-
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = '800 30px Pretendard, -apple-system, sans-serif';
-        ctx.fillText('수학 · 과학', size / 2, 432);
+      }
+      ctx.font = '800 24px Pretendard, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MATH · SCIENCE', size / 2, 431);
 
-        const dataUrl = canvas.toDataURL('image/png');
+      return canvas.toDataURL('image/png');
+    }
+
+    function selectPwaIconStyle(styleId) {
+      state.academy.iconStyle = styleId;
+      saveState();
+      initPwaIcons(styleId);
+      PWA_ICON_STYLES.forEach((st) => {
+        const el = document.getElementById('pwa-icon-opt-' + st.id);
+        if (!el) return;
+        const active = st.id === styleId;
+        el.className = 'p-2 rounded-xl border-2 text-center transition cursor-pointer ' +
+          (active ? 'border-[#29ABE2] bg-sky-50/70 ring-2 ring-[#29ABE2]/30' : 'border-slate-200 hover:border-slate-300 bg-white');
+      });
+      const picked = PWA_ICON_STYLES.find((x) => x.id === styleId);
+      showToast('홈버튼 아이콘이 [' + (picked ? picked.label : styleId) + ']로 적용되었습니다.');
+    }
+
+    function initPwaIcons(styleOverride) {
+      try {
+        const styleId = styleOverride || (state.academy && state.academy.iconStyle) || 'royal-navy';
+        const dataUrl = generatePwaIconDataUrl(styleId);
+        if (!dataUrl) return;
         ['apple-touch-icon-link', 'apple-touch-icon-167', 'apple-touch-icon-152', 'favicon-link'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.setAttribute('href', dataUrl);
         });
 
         const manifest = {
-          name: '카이스트 수학과학 전문학원',
-          short_name: '카이스트학원',
+          name: 'KAIST 수학과학 전문학원',
+          short_name: 'KAIST학원',
           start_url: './',
           display: 'standalone',
           background_color: '#0F2557',
