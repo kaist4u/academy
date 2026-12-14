@@ -16,7 +16,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <style>
     * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #0F2557; color: #1E293B; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #F4F6FA; color: #1E293B; -webkit-tap-highlight-color: transparent; }
+    input, select, textarea { min-width: 0; max-width: 100%; }
     .safe-top-header { background: linear-gradient(135deg, #071433 0%, #0F2557 52%, #19387d 100%); padding-top: env(safe-area-inset-top, 0px); opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
     .safe-top-sidebar { padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem); }
     .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 1rem; box-shadow: 0 1px 3px rgba(15, 37, 87, 0.04); }
@@ -889,16 +890,16 @@
               ) +
             '</div>' +
 
-            // 우측: 프랭클린 A/B/C 할 일 + 퇴원생 알림
+            <!-- 우측: 프랭클린 A/B/C 할 일 + 퇴원생 알림 -->
             '<div class="space-y-4">' +
               '<div class="card p-4">' +
                 '<h3 class="text-sm font-black text-[#0F2557] mb-3">프랭클린 오늘의 우선순위 (A/B/C)</h3>' +
-                '<div class="flex gap-1.5 mb-3">' +
-                  '<select id="todo-priority" class="text-xs font-extrabold px-2 py-2 rounded-lg border border-slate-200 bg-slate-50">' +
+                '<div class="flex items-center gap-1.5 mb-3 min-w-0">' +
+                  '<select id="todo-priority" class="text-xs font-extrabold px-2 py-2 rounded-lg border border-slate-200 bg-slate-50 flex-shrink-0">' +
                     '<option value="A">A</option><option value="B">B</option><option value="C">C</option>' +
                   '</select>' +
-                  '<input id="todo-text" type="text" placeholder="오늘 처리할 핵심 업무..." class="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-200" onkeydown="if(event.key===\'Enter\')addTodoItem()" />' +
-                  '<button onclick="addTodoItem()" class="px-3 py-2 rounded-lg bg-[#0F2557] text-white text-xs font-bold cursor-pointer">추가</button>' +
+                  '<input id="todo-text" type="text" placeholder="오늘 처리할 핵심 업무..." class="min-w-0 flex-1 text-xs px-2.5 py-2 rounded-lg border border-slate-200" onkeydown="if(event.key===\'Enter\')addTodoItem()" />' +
+                  '<button onclick="addTodoItem()" class="px-3 py-2 rounded-lg bg-[#0F2557] text-white text-xs font-bold flex-shrink-0 cursor-pointer">추가</button>' +
                 '</div>' +
                 '<div class="space-y-2">' +
                   state.todos.map((td) =>
@@ -1150,11 +1151,11 @@
             '<form id="student-form" onsubmit="saveStudentForm(event, \'' + (st ? st.id : '') + '\')" class="p-5 max-h-[70vh] overflow-y-auto text-xs space-y-4">' +
               // 탭 0: 기본·납부일
               '<div id="sf-panel-0" class="space-y-3">' +
-                '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">고객 번호</label><input name="customerNo" value="' + esc(st ? st.customerNo : 'K-' + new Date().getFullYear() + '-' + String(state.students.length + 1).padStart(3, '0')) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">상담일시</label><input type="date" name="consultDate" value="' + esc(st ? st.consultDate : todayISO()) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">수업시작일</label><input type="date" name="startDate" value="' + esc(st ? st.startDate : todayISO()) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">교습비 납부일 (매월)</label><input type="number" min="1" max="31" name="payDay" value="' + esc(st ? st.payDay : new Date().getDate()) + '" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-[#0F2557]" /></div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">고객 번호</label><input name="customerNo" value="' + esc(st ? st.customerNo : 'K-' + new Date().getFullYear() + '-' + String(state.students.length + 1).padStart(3, '0')) + '" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">상담일시</label><input type="date" name="consultDate" value="' + esc(st ? st.consultDate : todayISO()) + '" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">수업시작일</label><input type="date" name="startDate" value="' + esc(st ? st.startDate : todayISO()) + '" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200" /></div>' +
+                  '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">교습비 납부일 (매월)</label><input type="number" min="1" max="31" name="payDay" value="' + esc(st ? st.payDay : new Date().getDate()) + '" class="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 font-bold text-[#0F2557]" /></div>' +
                 '</div>' +
 
                 '<div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">' +
@@ -1199,9 +1200,9 @@
                 '<div><label class="font-extrabold text-slate-700 block mb-1.5">이전 학습방법</label>' + chkGroup('prevMethod', prevOpts, f.prevMethod) + '</div>' +
                 '<div><label class="font-bold text-slate-600 block mb-1">가장 최근 수강했던 학원명 또는 학습 기간</label><input name="prevAcademy" value="' + esc(f.prevAcademy || '') + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">[수학 선행 진도]</label><input name="mathProgress" value="' + esc(f.mathProgress || '') + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                  '<div><label class="font-bold text-slate-600 block mb-1">[과학 선행 진도]</label><input name="sciProgress" value="' + esc(f.sciProgress || '') + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
-                '</div>' +
+                '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">날짜 *</label><input required type="date" name="date" value="' + esc(ev ? ev.date : (presetDate || todayISO())) + '" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200" /></div>' +
+                '<div class="min-w-0"><label class="font-bold text-slate-600 block mb-1">시간</label><input name="time" value="' + esc(ev ? ev.time : '') + '" placeholder="예: 14:00 / 종일" class="w-full min-w-0 px-2.5 py-2 rounded-lg border border-slate-200" /></div>' +
+              '</div>' +
                 '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">' +
                   '<div><label class="font-bold text-slate-600 block mb-1">수학 직전 내신(점)</label><input name="recentMathSchool" value="' + esc(f.recentMathSchool || '') + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
                   '<div><label class="font-bold text-slate-600 block mb-1">수학 모의(등급)</label><input name="recentMathMock" value="' + esc(f.recentMathMock || '') + '" class="w-full px-3 py-2 rounded-lg border border-slate-200" /></div>' +
