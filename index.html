@@ -24,13 +24,13 @@
     input[type="date"], input[type="month"] {
       -webkit-appearance: none !important;
       appearance: none !important;
-      display: block;
+      display: flex;
+      align-items: center;
       width: 100% !important;
       min-width: 0 !important;
       max-width: 100% !important;
-      height: 36px;
-      line-height: 34px;
-      padding: 0 10px !important;
+      min-height: 36px;
+      padding: 6px 10px !important;
       font-size: 12px !important;
       background-color: #FFFFFF !important;
       color: #1E293B;
@@ -42,15 +42,13 @@
     input[type="month"]::-webkit-datetime-edit {
       padding: 0;
       min-width: 0;
-      width: 100%;
-      overflow: hidden;
+      max-width: 100%;
     }
     input[type="date"]::-webkit-date-and-time-value,
     input[type="month"]::-webkit-date-and-time-value {
       text-align: left !important;
       margin: 0 !important;
       min-width: 0 !important;
-      width: 100% !important;
     }
     .safe-top-header { background: linear-gradient(135deg, #071433 0%, #0F2557 52%, #19387d 100%); opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
     .safe-top-sidebar { padding-top: 1.5rem; }
@@ -3510,4 +3508,49 @@
     }
 
     function initPwaIcons(styleOverride) {
-    
+      try {
+        const styleId = styleOverride || (state.academy && state.academy.iconStyle) || 'royal-navy';
+        const dataUrl = generatePwaIconDataUrl(styleId);
+        if (!dataUrl) return;
+        ['apple-touch-icon-link', 'apple-touch-icon-167', 'apple-touch-icon-152', 'favicon-link'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.setAttribute('href', dataUrl);
+        });
+      } catch (e) {}
+    }
+
+    // 아이패드 Safari/PWA에서 외부 폰트·스크립트 지연으로 window.onload가 대기하며 빈 화면이 되는 현상 방지
+    let __kaistAppBooted = false;
+    function bootApp() {
+      if (__kaistAppBooted) return;
+      __kaistAppBooted = true;
+      try {
+        if (window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) {
+          document.documentElement.classList.add('is-standalone');
+        }
+        initPwaIcons();
+        render();
+      } catch (err) {
+        const main = document.getElementById('main-content');
+        if (main) {
+          main.innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;font-size:13px;">앱 실행 중 오류: ' + esc(err && err.message ? err.message : String(err)) + '</div>';
+        }
+      }
+    }
+
+    window.addEventListener('error', function (ev) {
+      const main = document.getElementById('main-content');
+      if (main && !main.innerHTML.trim()) {
+        main.innerHTML = '<div style="padding:20px;color:#b91c1c;font-weight:700;font-size:13px;">스크립트 오류: ' + esc(ev.message || '알 수 없는 오류') + '</div>';
+      }
+    });
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+    window.onload = bootApp;
+  </script>
+</body>
+</html>
