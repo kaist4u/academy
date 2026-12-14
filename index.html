@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="카이스트학원" />
-  <meta name="theme-color" content="#0F2557" />
+  <meta name="theme-color" content="#FFFFFF" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
   <link id="apple-touch-icon-167" rel="apple-touch-icon" sizes="167x167" href="" />
   <link id="apple-touch-icon-152" rel="apple-touch-icon" sizes="152x152" href="" />
@@ -22,6 +22,15 @@
     .safe-top-header { background-color: #0F2557; opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
     .safe-top-sidebar { padding-top: 0.875rem; }
     #ipad-top-bar-shield { display: none; }
+    /* 아이패드 홈 화면 앱(PWA) 실행 시 상단 상태바 블러 구간과 헤더 분리 */
+    html.is-standalone,
+    html.is-standalone body { background-color: #FFFFFF; }
+    @media (display-mode: standalone) {
+      #app-shell { padding-top: max(env(safe-area-inset-top, 0px), 40px); background-color: #FFFFFF; }
+      #sidebar { top: max(env(safe-area-inset-top, 0px), 40px); height: calc(100% - max(env(safe-area-inset-top, 0px), 40px)); }
+    }
+    html.is-standalone #app-shell { padding-top: max(env(safe-area-inset-top, 0px), 40px); background-color: #FFFFFF; }
+    html.is-standalone #sidebar { top: max(env(safe-area-inset-top, 0px), 40px); height: calc(100% - max(env(safe-area-inset-top, 0px), 40px)); }
     .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 1rem; box-shadow: 0 1px 3px rgba(15, 37, 87, 0.04); }
     .timetable-7col { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.5rem; }
     @media (min-width: 768px) {
@@ -3556,6 +3565,9 @@
 
     // 앱 초기화 및 실행
     window.onload = function () {
+      if (window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) {
+        document.documentElement.classList.add('is-standalone');
+      }
       initPwaIcons();
       render();
     };
